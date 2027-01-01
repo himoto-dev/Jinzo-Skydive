@@ -32,8 +32,8 @@ export function macosInfoPlistStrings(version = manifest.version, id = 'org.vale
     CFBundleIdentifier: id,
     CFBundleShortVersionString: version,
     CFBundleVersion: version,
-    NSMicrophoneUsageDescription: 'Transcribe your spoken instructions when you turn on the microphone.',
-    NSScreenCaptureUsageDescription: 'Valen Skydive looks at your screen to help you use your Mac.',
+    NSMicrophoneUsageDescription: 'マイクをオンにしたとき、話した指示を文字にするために使います。',
+    NSScreenCaptureUsageDescription: '画面を見て、Macの操作を手伝うために使います。',
   }
 }
 
@@ -319,17 +319,21 @@ async function runCli() {
     extractElectron(payload)
     renameSync(join(payload, 'electron.exe'), join(payload, 'Open Skydive.exe'))
     copy(icon, join(dir, 'icon.ico'))
+    copy(join(root, 'assets/installer-side.bmp'), join(dir, 'side.bmp'))
     copy(icon, join(payload, 'icon.ico'))
     write(
       join(payload, 'install-voice.cmd'),
       [
         '@echo off',
         'setlocal',
+        'chcp 65001 >nul',
         'set "ELECTRON_RUN_AS_NODE=1"',
         '"%~dp0Open Skydive.exe" "%~dp0resources\\app\\tools\\voice-install.mjs" %*',
-        'if errorlevel 1 (pause & exit /b 1)',
-        'echo Voice model ready. Restart Valen Skydive.',
-        'pause',
+        'set "FAILED=%errorlevel%"',
+        'if "%FAILED%"=="0" echo 音声認識の準備ができました。Valen Skydiveを起動し直してください。',
+        'echo 何かキーを押すと閉じます。',
+        'pause >nul',
+        'exit /b %FAILED%',
         '',
       ].join('\r\n'),
     )
@@ -349,7 +353,7 @@ async function runCli() {
     collect('')
     write(join(dir, 'uninstall-files.nsh'), commands.join('\n') + '\n')
     copy(join(root, 'tools/windows.nsi'), join(dir, 'windows.nsi'))
-    exec('makensis', ['-V2', '-DVERSION=' + version, 'windows.nsi'], { cwd: dir })
+    exec('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', '-DVERSION=' + version, 'windows.nsi'], { cwd: dir })
     await deliver(join(dir, 'Open-Skydive-x64.exe'), base + '-windows-x64.exe')
   }
 
@@ -388,6 +392,7 @@ async function runCli() {
         'Type=Application',
         'Name=Valen Skydive',
         'Comment=Control your desktop with text and voice',
+        'Comment[ja]=声と文字でパソコンを操作',
         'Exec=/usr/bin/open-skydive',
         'Icon=open-skydive',
         'Terminal=false',
