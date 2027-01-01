@@ -40,6 +40,16 @@
 
 暗号化していない `http://` で使えるのは、数字で書いた社内のアドレスだけです。`http://server-name:8000` のようにPCの名前で書くと、つながりません。
 
+<a id="muse-glimmer"></a>
+
+**Muse Glimmerを使う場合は、** サーバーを立てる人に、vLLMの起動設定へ次の3つを入れてもらってください。
+
+```text
+--enable-auto-tool-choice --tool-call-parser=muse_glimmer --reasoning-parser=muse_glimmer
+```
+
+モデル名に `Muse-Glimmer` が入っていると、アプリがこのモデルに合った聞き方に切り替えます。設定画面で変えるところはありません。効果の数字は[計測の記録](performance.md#muse-glimmer)にあります。
+
 ### 3. ショートカットと音声
 
 入力欄を呼び出すキーを覚えて、「始める」を押します。入力欄が表示されたら準備完了です。
