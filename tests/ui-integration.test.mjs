@@ -94,6 +94,7 @@ test('Single-Row Spotlight, / workflow popover, and tab-less 5-item Settings ren
               updater: { version: '0.6.7', phase: 'idle' },
             }
           }
+          if (op === 'configure') (window.policies ??= []).push(data.guide ? 'guide' : data.askPolicy)
           if (op === 'workflowList') return savedWorkflows
           if (op === 'workflowDelete') {
             savedWorkflows = savedWorkflows.filter((w) => w.id !== data)
@@ -121,7 +122,7 @@ test('Single-Row Spotlight, / workflow popover, and tab-less 5-item Settings ren
     assert.equal(await page.locator('#wfSlashList .wfSlashRow').count(), 1)
     await page.locator('#prompt').fill('')
 
-    // Antigravity-style Local Permissions pill + tight single-line dropdown menu (always / turbo / guide) & zero native title tooltip
+    // Antigravity-style Local Permissions pill + tight single-line dropdown menu (always / turbo / full / guide) & zero native title tooltip
     assert.equal(await page.locator('#copyAnswerBtn').count(), 0)
     assert.equal(await page.locator('#modePill').isVisible(), true)
     assert.equal(await page.locator('#modePill').getAttribute('title'), null)
@@ -129,7 +130,7 @@ test('Single-Row Spotlight, / workflow popover, and tab-less 5-item Settings ren
     assert.equal(await page.locator('#modePopover').isHidden(), true)
     await page.locator('#modePill').click()
     assert.equal(await page.locator('#modePopover').isVisible(), true)
-    assert.equal(await page.locator('#modePopover .modeOption').count(), 3)
+    assert.equal(await page.locator('#modePopover .modeOption').count(), 4)
     const popoverMetrics = await page.evaluate(() => {
       const pop = document.getElementById('modePopover')
       const descs = [...pop.querySelectorAll('.modeOptionDesc')].map((el) => el.offsetHeight)
@@ -141,11 +142,16 @@ test('Single-Row Spotlight, / workflow popover, and tab-less 5-item Settings ren
     assert.equal(await page.locator('#modePopover').isHidden(), true)
     assert.equal(await page.locator('#modePill').getAttribute('data-safety'), 'always')
     await page.locator('#modePill').click()
+    await page.locator('#modePopover [data-mode-option="full"]').click()
+    assert.equal(await page.locator('#modePill').getAttribute('data-safety'), 'full')
+    await page.locator('#modePill').click()
     await page.locator('#modePopover [data-mode-option="guide"]').click()
     assert.equal(await page.locator('#modePill').getAttribute('data-safety'), 'guide')
     await page.locator('#modePill').click()
     await page.locator('#modePopover [data-mode-option="turbo"]').click()
     assert.equal(await page.locator('#modePill').getAttribute('data-safety'), 'turbo')
+
+    assert.deepEqual(await page.evaluate(() => window.policies), ['always', 'full', 'guide', 'turbo'])
 
     // Tab-less single-page 4-item Settings (Safety card removed)
     await page.locator('#config').click()

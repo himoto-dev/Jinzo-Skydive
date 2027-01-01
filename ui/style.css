@@ -1463,6 +1463,11 @@ body[data-win-focused='no'] :focus-visible {
   color: var(--ink);
 }
 
+.modePill[data-safety='full'] {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
 .modePill[aria-expanded='true'] {
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 9%, transparent);

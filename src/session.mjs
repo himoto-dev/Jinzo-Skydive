@@ -1431,6 +1431,7 @@ export class Session {
   }
 
   ask(a, signal, { grouped, required, messageReview, recoveryApproval, countdownAllowed = true, reviewReason = '' } = {}) {
+    if (this.config.askPolicy === 'full') return Promise.resolve()
     return new Promise((resolve, reject) => {
       const id = ++this.seq
       const verifyInputAvailable =
@@ -2242,7 +2243,7 @@ export class Session {
       if (a.name === 'done') return this.#finishTask(task, cfg, a, signal, parent)
       if (Math.max(task.history.length, task.spentSteps ?? 0) >= this.maxSteps)
         throw Error('已达到 ' + this.maxSteps + ' 步上限，请重新下令')
-      if (Math.max(task.history.length, task.spentSteps ?? 0) >= task.stepLimit) {
+      if (cfg.askPolicy !== 'full' && Math.max(task.history.length, task.spentSteps ?? 0) >= task.stepLimit) {
         task.checkpoint = 'steps'
         task.pending = []
         this.interrupt()
@@ -2375,7 +2376,7 @@ export class Session {
   #planNext(task, cfg, previous, signal) {
     if (Math.max(task.rounds, task.spentRounds ?? 0) >= this.maxRounds)
       throw Error('已达到 ' + this.maxRounds + ' 轮上限，请重新下令')
-    if (Math.max(task.rounds, task.spentRounds ?? 0) >= task.roundLimit) {
+    if (cfg.askPolicy !== 'full' && Math.max(task.rounds, task.spentRounds ?? 0) >= task.roundLimit) {
       task.checkpoint = 'rounds'
       task.pending = []
       this.interrupt()
@@ -2635,7 +2636,7 @@ export class Session {
       a.x != null &&
       !a[ocrTarget] &&
       !a[observedLabel] &&
-      (explicitPolicy === 'smart' || explicitPolicy === 'turbo' || cfg.autoOrdinary || cfg.turbo) &&
+      ((explicitPolicy && explicitPolicy !== 'always') || cfg.autoOrdinary || cfg.turbo) &&
       typeof this.host.observeLabel === 'function'
     if (needsSingleLabel) {
       let label
@@ -2728,7 +2729,7 @@ export class Session {
       (task.evidence &&
         clicks.has(a.name) &&
         this.host.recheck &&
-        (review || decision.policy === 'smart' || decision.policy === 'turbo'))
+        (review || decision.policy !== 'always'))
     if (task.turn && a.name !== 'wait' && a.name !== 'movePanel') {
       await task.turn.check(a)
       signal.throwIfAborted()
@@ -3195,7 +3196,7 @@ export class Session {
     task.inputRecoveryAuth = null
     task.dispatchedAction = null
     task.dispatchedFocus = null
-    if (explicitPolicy === 'turbo') {
+    if (explicitPolicy === 'turbo' || explicitPolicy === 'full') {
       if (a.name === 'type') {
         task.previousSend = false
         const currentDraft = justTypedDraft(task.history, true)

@@ -84,7 +84,7 @@ export function executionSettings(options, config, runtime) {
     axTree,
     askPolicy,
     reviseGoal: Boolean(vision && !guide && !dryRun),
-    autoOrdinary: Boolean(canSmart && (askPolicy === 'smart' || askPolicy === 'turbo')),
+    autoOrdinary: Boolean(canSmart && askPolicy !== 'always'),
     verifyGoal: false,
     incremental: false,
     continuous: false,

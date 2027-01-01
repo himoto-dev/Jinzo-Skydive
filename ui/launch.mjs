@@ -14,7 +14,7 @@ import { migrateAskPolicy } from '../src/safety-floor.mjs'
 import { openMic, endMic } from './media.mjs'
 
 const SAFETY_MODE_KEY = 'skydive.safetyMode'
-export const SAFETY_MODES = Object.freeze(['always', 'turbo', 'guide'])
+export const SAFETY_MODES = Object.freeze(['always', 'turbo', 'full', 'guide'])
 
 export function preferredSafetyMode(storage = globalThis.localStorage) {
   try {
@@ -29,6 +29,8 @@ export function preferredSafetyMode(storage = globalThis.localStorage) {
 }
 
 export function saveSafetyMode(mode, storage = globalThis.localStorage) {
+  // Full access lasts until the app closes, so the next start goes back to Auto.
+  if (mode === 'full') mode = 'turbo'
   if (mode !== 'turbo' && mode !== 'always' && mode !== 'guide') return
   try {
     storage?.setItem?.(SAFETY_MODE_KEY, mode)
@@ -43,18 +45,21 @@ export function nextSafetyMode(mode) {
 
 export function safetyModeIconName(mode) {
   if (mode === 'always') return 'lock'
+  if (mode === 'full') return 'unlock'
   if (mode === 'guide') return 'circle'
   return 'shieldAlert'
 }
 
 export function safetyModeShortLabel(mode) {
   if (mode === 'always') return pick('Confirm', '每步确认', 'Confirmar')
+  if (mode === 'full') return pick('Full', '完全访问', 'Total')
   if (mode === 'guide') return pick('Guide', '仅做指引', 'Guía')
   return pick('Auto', '自动执行', 'Auto')
 }
 
 export function safetyModeHint(mode) {
   if (mode === 'always') return t('每步都请你确认，再执行操作')
+  if (mode === 'full') return t('包括发送和删除，全部直接执行，不再确认')
   if (mode === 'guide') return t('AI 在屏幕上指给你看，你来动手操作')
   return t('AI 自动执行，仅敏感操作 ⓘ 前请你确认')
 }

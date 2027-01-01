@@ -69,6 +69,7 @@ git merge upstream/main
 | Guide only | 案内のみ |
 | Confirm each step | 手順ごとに確認 |
 | Auto-run | 自動で実行 |
+| Full Access | フルアクセス |
 | Mark | 印を付ける |
 | Control numbers / Grid | 番号表示 / マス目 |
 | Select area | 範囲を選択 |

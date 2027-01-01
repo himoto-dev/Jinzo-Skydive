@@ -434,7 +434,7 @@ export async function runRealElectronUxVerification() {
     // Antigravity-style Local Permissions dropdown menu opens cleanly inside Spotlight window without clipping
     await page.locator('#modePill').click()
     assert.equal(await page.locator('#modePopover').isVisible(), true)
-    assert.equal(await page.locator('#modePopover .modeOption').count(), 3)
+    assert.equal(await page.locator('#modePopover .modeOption').count(), 4)
     await page.waitForTimeout(80)
     const withModeMenu = await readMainWindowState(app)
     assert.ok(withModeMenu.bounds.height >= 220, 'Window expands vertically for Local Permissions menu')

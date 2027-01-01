@@ -29,6 +29,7 @@ import {
   preferredSafetyMode,
   PROXY_PROTOCOL_ENDPOINTS,
   rewriteProxyEndpointSuffix,
+  SAFETY_MODES,
   safetyModeIconName,
   safetyModeShortLabel,
   saveSafetyMode,
@@ -1029,7 +1030,7 @@ function configure(settings) {
   document.body.classList.toggle('desktop', Boolean(cfg.desktop))
   if (cfg.desktop) {
     if (!cfg.dryRun) {
-      safetyMode = cfg.guide ? 'guide' : cfg.askPolicy === 'always' ? 'always' : 'turbo'
+      safetyMode = cfg.guide ? 'guide' : ['always', 'full'].includes(cfg.askPolicy) ? cfg.askPolicy : 'turbo'
       saveSafetyMode(safetyMode)
     } else {
       safetyMode = cfg.guide ? 'guide' : preferredSafetyMode()
@@ -1100,7 +1101,7 @@ function closeModePopover(restoreFeedback = true) {
 }
 
 async function selectSafetyMode(nextMode) {
-  if (nextMode !== 'always' && nextMode !== 'turbo' && nextMode !== 'guide') return
+  if (!SAFETY_MODES.includes(nextMode)) return
   safetyMode = nextMode
   saveSafetyMode(safetyMode)
   closeModePopover(true)
@@ -1113,7 +1114,7 @@ async function selectSafetyMode(nextMode) {
         mode: 'vision',
         modelSlot: caps.defaultVisionSlot || cfg.modelSlot,
         guide: safetyMode === 'guide',
-        askPolicy: safetyMode === 'always' ? 'always' : 'turbo',
+        askPolicy: safetyMode === 'guide' ? 'turbo' : safetyMode,
       })
     } catch (e) {
       report(e)

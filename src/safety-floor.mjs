@@ -1,7 +1,8 @@
-// Shared approval policy, legacy migration, and unwaivable safety-floor rules.
+// Shared approval policy, legacy migration, and the safety-floor rules that always,
+// smart and turbo cannot waive. Only full access, picked by hand, never asks.
 // Pure browser-compatible ESM so desktop main, Session, and UI share one contract.
 
-export const ASK_POLICIES = Object.freeze(['always', 'smart', 'turbo'])
+export const ASK_POLICIES = Object.freeze(['always', 'smart', 'turbo', 'full'])
 const ASK_POLICY_SET = new Set(ASK_POLICIES)
 
 export function isValidAskPolicy(value) {
@@ -19,7 +20,7 @@ export function migrateAskPolicy(storage) {
   } catch {
     return { policy: 'smart', migrated: false, source: 'default' }
   }
-  // Never restore Turbo from persistent storage.
+  // Never restore Turbo or full access from persistent storage.
   if (explicit === 'always' || explicit === 'smart') {
     return { policy: explicit, migrated: false, source: 'explicit' }
   }
@@ -41,7 +42,8 @@ export function migrateAskPolicy(storage) {
 export function resolveAskPolicy(options = {}, { canSmart = true, canTurbo = false, defaultPolicy = 'smart' } = {}) {
   if (options.askPolicy != null) {
     if (!isValidAskPolicy(options.askPolicy)) throw Error('未知的审批策略')
-    if (options.askPolicy === 'turbo') return canTurbo ? 'turbo' : canSmart ? 'smart' : 'always'
+    if (options.askPolicy === 'turbo' || options.askPolicy === 'full')
+      return canTurbo ? options.askPolicy : canSmart ? 'smart' : 'always'
     if (options.askPolicy === 'smart') return canSmart ? 'smart' : 'always'
     return 'always'
   }
@@ -604,7 +606,7 @@ export function evaluateApproval(a, config, ctx = {}) {
         ? 'smart'
         : 'always')
 
-  if (!config.desktop || visible || config.dryRun === true) {
+  if (!config.desktop || visible || config.dryRun === true || policy === 'full') {
     return {
       policy,
       requiresReview: false,
@@ -620,7 +622,7 @@ export function evaluateApproval(a, config, ctx = {}) {
   const isFlow = Boolean(ctx.flow || ctx.workflow)
   const allowTurboSend = canUseTurboSend(config, { ...ctx, flow: isFlow })
 
-  // Stage ②: Unwaivable safety floor across all three policies.
+  // Stage ②: Unwaivable safety floor across always, smart and turbo.
   // Session-only Turbo permits ordinary message sends while still enforcing
   // password/secret, terminal, protected, destructive, payment, publish and auth gates.
   // Only a completed voice command bound to this exact draft can qualify.
