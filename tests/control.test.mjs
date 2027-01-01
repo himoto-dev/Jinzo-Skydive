@@ -2141,3 +2141,30 @@ test('macOS preserves target focusToken across transient self-process panel blur
   assert.equal(control.target, otherPid)
   assert.deepEqual(seenFocus, [otherPid])
 })
+
+// 2画面のPCでは、ポインターが別の画面にあることが多い。位置なしのスクロールはその場で回すので、必ず失敗していた。
+test('a scroll without a position goes to the window being worked on', (t) => {
+  const { state, control } = harness(t)
+  state.bounds = { x: 100, y: 100, width: 400, height: 400 }
+  control.driver.windowBounds = () => state.bounds
+  const scroll = { name: 'scroll', dy: 300 }
+  const centre = { ...scroll, x: 300, y: 300 }
+  // ポインターが別の画面。
+  state.sample = { ...state.sample, x: 1500, y: 200 }
+  assert.deepEqual(control.aimScroll(scroll, false), centre)
+  assert.deepEqual(control.aimScroll(scroll, true), centre)
+  // 同じ画面だが、作業中の窓の外。自分で話した「下にスクロール」は指している窓のまま。
+  state.sample = { ...state.sample, x: 800, y: 200 }
+  assert.deepEqual(control.aimScroll(scroll, false), centre)
+  assert.equal(control.aimScroll(scroll, true), scroll)
+  // 作業中の窓の上なら動かさない。位置があるものと、ほかの操作も変えない。
+  state.sample = { ...state.sample, x: 200, y: 200 }
+  assert.equal(control.aimScroll(scroll, false), scroll)
+  assert.equal(control.aimScroll(centre, false), centre)
+  const key = { name: 'key', key: 'enter' }
+  assert.equal(control.aimScroll(key, false), key)
+  // 窓の大きさが分からなければ、作業している画面の中央。
+  state.bounds = null
+  state.sample = { ...state.sample, x: 1500, y: 200 }
+  assert.deepEqual(control.aimScroll(scroll, false), { ...scroll, x: 500, y: 500 })
+})

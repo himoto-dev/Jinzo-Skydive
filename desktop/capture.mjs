@@ -1,5 +1,5 @@
 import { isAxClick } from '../src/actions.mjs'
-import { frameLayout, maskScreenRect, viewport } from '../src/viewport.mjs'
+import { defaultSize, frameLayout, maskScreenRect, viewport } from '../src/viewport.mjs'
 import { sameDisplayMetrics, withOverlayHidden } from './virtual-pointer.mjs'
 
 // Evidence belongs to one local comparison. Keep its quantized thumbnail out
@@ -453,7 +453,7 @@ export async function snapshotWithMeta(platform, control, panel, region, signal,
   }
   const size = frame.getSize()
   const layout = (bounds) =>
-    frameLayout({ display: display.bounds, region, panel: bounds }, size.width, size.height)
+    frameLayout({ display: display.bounds, region, panel: bounds, size: options?.size }, size.width, size.height)
   const firstLayout = layout(startBounds)
   const {
     source: [x, y, w, h],
@@ -507,6 +507,21 @@ export async function snapshotWithMeta(platform, control, panel, region, signal,
     rawPanels,
     maskRects,
     panelMoved: !sameBounds(startBounds, endBounds),
+  }
+}
+
+// Local text recognition has less than a second to answer. A picture that was
+// enlarged for the model would only slow it down.
+export function readableFrame(nativeImage, frame) {
+  try {
+    const image = nativeImage.createFromDataURL(frame)
+    const { width, height } = image.getSize()
+    const scale = Math.min(defaultSize.width / width, defaultSize.height / height)
+    if (image.isEmpty() || !(scale < 1)) return frame
+    const small = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' })
+    return 'data:image/jpeg;base64,' + small.toJPEG(90).toString('base64')
+  } catch {
+    return frame
   }
 }
 

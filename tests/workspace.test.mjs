@@ -19,6 +19,7 @@ test('crop, panel mask, scaling and pointer targets share a coordinate space', (
     height: 580,
     source: [180, 110, 740, 580],
     mask: [36, 16, 408, 128],
+    scale: 1,
   })
   assert.deepEqual(frameLayout({ display, region, panel }, 2880, 1800).source, [360, 220, 1480, 1160])
   assert.throws(() => frameLayout({ display, region, panel }, 800, 600))

@@ -55,6 +55,7 @@ import {
   isTargetUnmasked,
   targetPadding,
   hasSmallUpdate,
+  readableFrame,
 } from './capture.mjs'
 import {
   canUseAxCollector,
@@ -84,6 +85,7 @@ import {
   findDisplayForWindowRect,
   waitForOpenedAppDisplay,
 } from './display-follow.mjs'
+import { captureSizeFor } from './chat-vision.mjs'
 import { defaultVisionSlot, loadConfig, modelMenu, selectModel } from './config.mjs'
 import { createLabelObserver, createOcrReader, resolveLabel, watchRegion } from './ocr.mjs'
 import { textPlan } from './text-model.mjs'
@@ -120,7 +122,7 @@ import { appBundles, layoutCommand, windowLayout } from './window-layout.mjs'
 import { macScreenLocked, readMacPrimaryButton } from './macos.mjs'
 import { classifyFollowUpLocally } from '../src/follow-up.mjs'
 import { MAC_SETTINGS_URLS, createMacPermissionRequest, setupPermissions } from './mac-permissions.mjs'
-import { createTrayController } from './tray.mjs'
+import { appMenuTemplate, createTrayController } from './tray.mjs'
 import { PttSession } from './ptt.mjs'
 import { createMacInputVerifier } from './ax-macos.mjs'
 import { extractWorkflowDraft, parseWorkflowTrigger } from '../src/workflows.mjs'
@@ -149,6 +151,8 @@ let codexBootstrap = null
 let updater = null
 let updatePrompt = null
 let updateLanguage = 'en'
+const setAppMenu = (language) =>
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(appMenuTemplate(language)) : null)
 let workflowStore = null
 let workflowRunner = null
 let installing = null
@@ -209,6 +213,7 @@ const speech = new SpeechPool()
 let quitCleanup = 'idle'
 const audio = new AudioCoordinator()
 const ocr = createOcrReader()
+const readText = (frame, signal, lang) => ocr.scan(readableFrame(electron.nativeImage, frame), signal, lang)
 
 let mic = false
 let testingMic = false
@@ -289,10 +294,22 @@ function request(op, value, signal) {
   })
 }
 
+// Every capture of a task has the same size, so that they can be compared.
+function captureSize() {
+  const { mode, modelSlot } = session.task?.config ?? session.config
+  if (mode !== 'vision') return undefined
+  try {
+    return captureSizeFor(selectModel(config, modelSlot)?.model)
+  } catch {
+    return undefined
+  }
+}
+
 async function captureMaskedWithMeta(signal, compact = false, guard = overlayCaptureGuard) {
   control.assertDisplay()
   return await snapshotWithMeta(electron, control, win, session.config.region, signal, compact, {
     overlay: guard,
+    size: captureSize(),
   })
 }
 
@@ -437,7 +454,7 @@ async function textScene(signal, task) {
   }
   const frame = task ? await observeFrame(task, signal, false) : await image(signal)
   task?.watchFrame(frame, false)
-  const labels = await ocr.scan(frame, signal, config.ocrLang)
+  const labels = await readText(frame, signal, config.ocrLang)
   return { labels, id: digest(frame) }
 }
 
@@ -621,6 +638,22 @@ const host = {
           pendingRegion: pendingWorkspaceRegion,
           backend: control.capabilities?.backend,
         })
+        if (process.platform === 'win32') {
+          const target = control.driver.appWindow([appInfo.name, ...(appInfo.aliases ?? [])])
+          if (!target) throw Error('当前屏幕没有匹配的可见窗口')
+          // A minimized window has no display until it is restored.
+          const otherDisplay = () => {
+            const rect = control.driver.windowBounds(target, { crossDisplay: true })
+            const display = rect && findDisplayForWindowRect(getDisplaysList(screen), rect, control.display)
+            return display?.id != null && String(display.id) !== String(control.display?.id) ? display.id : null
+          }
+          if (!allowCrossDisplay && otherDisplay() != null) throw Error('当前屏幕没有匹配的可见窗口')
+          control.driver.activate(target)
+          const next = allowCrossDisplay ? otherDisplay() : null
+          if (next != null) switchActiveDisplay(next, { reason: 'app-switch-follow' })
+          control.target = target
+          return true
+        }
         layouts ??= windowLayout(control.driver)
         return layouts.run(
           {
@@ -749,10 +782,10 @@ const host = {
   },
   forget: () => ocr.clear(),
   async locate(command, signal) {
-    const labels = await ocr.scan(await image(signal), signal, config.ocrLang)
+    const labels = await readText(await image(signal), signal, config.ocrLang)
     return resolveLabel(command, labels)
   },
-  observeLabel: createLabelObserver(observedFrames, (frame, signal) => ocr.scan(frame, signal, config.ocrLang)),
+  observeLabel: createLabelObserver(observedFrames, (frame, signal) => readText(frame, signal, config.ocrLang)),
   previewAnnotation(a) {
     if (!control) return
     mark(a)
@@ -861,7 +894,7 @@ const host = {
     return actions
   },
   reportsMouseDown: true,
-  async perform(a, cfg, signal, assertFocus, beforePress, verifyAx, reportInputProgress) {
+  async perform(a, cfg, signal, assertFocus, beforePress, verifyAx, reportInputProgress, landed) {
     const started = performance.now()
     if (cfg.desktop) {
       if (!control) throw Error('桌面控制已退出')
@@ -875,6 +908,7 @@ const host = {
       ) {
         a = { ...a, x: 500, y: 500 }
       }
+      a = control.aimScroll(a, Boolean(session.task?.local))
       if (!verifyAx?.verifyDrag) await control.dodgePanelFor(a, signal)
       const settle = cfg.mode === 'vision' && !cfg.guide
       const hasMoreInBatch = Boolean(session.task?.pending?.length)
@@ -927,6 +961,7 @@ const host = {
       } else {
         await perform()
       }
+      landed?.()
       if (settle) {
         const settleMs = hasMoreInBatch
           ? a.name === 'click'
@@ -2328,6 +2363,7 @@ function windowControls() {
     boot(data) {
       updateLanguage = data
       trayController?.setLanguage(data)
+      setAppMenu(data)
       if (!speechPrefsInitialized) speechLanguage = ['ja', 'zh'].includes(data) ? data : 'en'
       return capabilities()
     },
@@ -2654,7 +2690,7 @@ function tasksControls() {
               check()
               return image(s)
             },
-            scan: (frame, s) => ocr.scan(frame, s, ocrLang),
+            scan: (frame, s) => readText(frame, s, ocrLang),
           })
           check()
           const body = { success: '选区出现成功文字', failure: '选区出现失败文字', timeout: '选区提醒已超时' }[result]
@@ -3091,11 +3127,7 @@ else
     }
 
     syncConfig(setup.config)
-    Menu.setApplicationMenu(
-      process.platform === 'darwin'
-        ? Menu.buildFromTemplate([{ label: 'Valen Skydive', role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
-        : null,
-    )
+    setAppMenu(updateLanguage)
     win = new BrowserWindow({
       icon: join(root, 'assets/icon.png'),
       width: 760,
@@ -3276,7 +3308,8 @@ else
       isCaptureBlocked: () => Boolean(trayController?.captureBlocked() || selecting || recordingShortcuts),
       hasVoicePack: () => activeSpeechConfig().ready,
       onStart: async (pttId) => {
-        if (!win || win.isDestroyed() || selecting || recordingShortcuts || !control) return false
+        if (!win || win.isDestroyed() || selecting || recordingShortcuts) return false
+        if (!control) throw Error('请先开启桌面控制')
         const sampleRate = await startMic({ ptt: true, pttId, global: true })
         if (!sampleRate) return false
         send('globalPttStart', { pttId, sampleRate })
@@ -3328,7 +3361,7 @@ else
     syncShortcutState(shortcutManager.status())
 
     win.webContents.on('before-input-event', (_event, input) => {
-      if (input.type === 'keyDown' && (input.meta || input.control) && input.key.toLowerCase() === 'q') {
+      if (input.type === 'keyDown' && (input.meta || input.control) && !input.alt && input.key.toLowerCase() === 'q') {
         trayController.quit()
       }
     })

@@ -128,6 +128,9 @@ function foregroundApi(lib) {
   }
 }
 
+const plainName = (name) =>
+  typeof name === 'string' ? name.normalize('NFKC').toLowerCase().replace(/\s+/g, '') : ''
+
 function windowToken(api, hwnd) {
   const pid = hwnd && api.owner(hwnd)
   return pid && pid !== process.pid ? String(hwnd) + ':' + pid : null
@@ -175,6 +178,13 @@ function user32() {
   const image = kernel.func('int QueryFullProcessImageNameW(void *, uint32_t, void *, _Inout_ uint32_t *)')
   const close = kernel.func('int CloseHandle(void *)')
   const lastInput = lib.func('int GetLastInputInfo(void *)')
+  const state = lib.func('int16_t GetAsyncKeyState(int)')
+  const topWindow = lib.func('uintptr_t GetTopWindow(uintptr_t)')
+  const nextWindow = lib.func('uintptr_t GetWindow(uintptr_t, uint32_t)')
+  const isVisible = lib.func('int IsWindowVisible(uintptr_t)')
+  const windowStyle = lib.func('int32_t GetWindowLongW(uintptr_t, int)')
+  const windowText = lib.func('int GetWindowTextW(uintptr_t, void *, int)')
+  const cloaked = Buffer.alloc(4)
   const physicalCursor = lib.func('int GetPhysicalCursorPos(void *)')
   const cursorPoint = Buffer.alloc(8)
   const guiThread = lib.func('int GetGUIThreadInfo(uint32_t, void *)')
@@ -213,7 +223,32 @@ function user32() {
       return buf.toString('utf16le', 0, length * 2)
     },
     activate: lib.func('int SetForegroundWindow(uintptr_t)'),
-    state: lib.func('int16_t GetAsyncKeyState(int)'),
+    state,
+    // Visible windows of other programs, front to back.
+    appWindows() {
+      const list = []
+      for (let hwnd = topWindow(0), i = 0; hwnd && i < 2000; hwnd = nextWindow(hwnd, 2), i++) {
+        if (!isVisible(hwnd) || windowStyle(hwnd, -20) & 0x80) continue // WS_EX_TOOLWINDOW
+        cloaked.fill(0)
+        // Suspended Store apps stay "visible" but are hidden by the compositor.
+        if (!frameBounds(hwnd, 14, cloaked, cloaked.length) && cloaked.readUInt32LE()) continue
+        const buf = Buffer.alloc(1024)
+        const length = windowText(hwnd, buf, buf.length / 2)
+        if (length > 0) list.push({ hwnd, title: buf.toString('utf16le', 0, length * 2) })
+      }
+      return list
+    },
+    // Only whether any keyboard key is down, or went down since the last call. Never which one.
+    keyboard() {
+      let held = false
+      let pressed = false
+      for (const code of keyboardCodes) {
+        const value = state(code)
+        if (value & 0x8000) held = true
+        if (value & 1) pressed = true
+      }
+      return { held, pressed }
+    },
     cursor: lib.func('int SetCursorPos(int, int)'),
     physicalPosition() {
       if (!physicalCursor(cursorPoint)) return null
@@ -242,6 +277,12 @@ function user32() {
     },
   }
 }
+
+// Mouse buttons come before 0x08. VK_PACKET (0xe7) is our own Unicode text. The
+// Japanese input mode keys (0xf0-0xf5) read as held long after they are released.
+const keyboardCodes = Array.from({ length: 0xff - 0x08 }, (_, i) => 0x08 + i).filter(
+  (code) => code !== 0xe7 && !(code >= 0xf0 && code <= 0xf5),
+)
 
 const vk = {
   primary: 0x11,
@@ -307,6 +348,7 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
   let last = api.lastInput()
   let pendingSynthetic = false
   let syntheticUntil = 0
+  let sentKeys = false
   const down = (code) => Boolean(api.state(code) & 0x8000)
   const available = () => {
     if (closed || modifiers.some(down) || down(vk.escape)) throw Error(inputError)
@@ -321,6 +363,16 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
     pendingSynthetic = false
     last = tick
     return true
+  }
+  // The time of the last input also moves with the wheel or a nudge of the mouse
+  // too small to move the pointer. Call it typing only if a key really went down.
+  const userPressedKey = () => {
+    const keys = api.keyboard?.()
+    if (!keys) return true
+    // Keys we sent ourselves also count as pressed until they are read once.
+    const own = sentKeys
+    sentKeys = false
+    return keys.held || (keys.pressed && !own)
   }
   const syncAfterSend = (before) => {
     const after = api.lastInput()
@@ -347,11 +399,16 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
 
   function send(packets, kind, heldAfter = held, onSent, onAttempt) {
     const before = api.lastInput()
-    const unobserved = before !== last && !consumeSynthetic(before)
-    if (unobserved && (kind === 'text' || kind === 'shortcut')) throw Error('检测到手动按键，已取消输入')
+    const keys = kind === 'text' || kind === 'shortcut'
+    let unobserved = before !== last && !consumeSynthetic(before)
+    if (unobserved && keys) {
+      if (userPressedKey()) throw Error('检测到手动按键，已取消输入')
+      unobserved = false
+    }
     const count = packets.length
     const payload = Buffer.concat(packets)
     onAttempt?.()
+    if (keys) sentKeys = true
     const sent = api.send(count, payload, INPUT_SIZE)
     if (sent !== count) {
       // Only release keys whose down event reached the system. Never replay
@@ -373,8 +430,10 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
     if (!unobserved) syncAfterSend(before)
   }
 
+  // SendInput names the physical buttons. A left-handed setting swaps what they do.
+  const swapped = () => Boolean(api.metric?.(23)) // SM_SWAPBUTTON
   function button(which, pressed) {
-    const right = which === 'right'
+    const right = (which === 'right') !== swapped()
     if (pressed) {
       available()
       if (held || down(1) || down(2) || down(4)) throw Error('请先松开鼠标按键')
@@ -431,6 +490,22 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
       const [hwnd, pid] = target.split(':')
       if (!closed && windowId(BigInt(hwnd)) === target) return api.processName?.(Number(pid))
     },
+    // The frontmost window of an app, by its title ("Untitled - Notepad") or program.
+    appWindow(names) {
+      const wanted = names.map(plainName).filter(Boolean)
+      if (closed || !wanted.length) return null
+      let best = null
+      for (const { hwnd, title } of api.appWindows?.() ?? []) {
+        const id = windowId(hwnd)
+        if (!id || !title) continue
+        const full = plainName(title)
+        const last = plainName(title.split(/\s[-–—|]\s/).at(-1))
+        const program = plainName(api.processName?.(api.owner(hwnd)))
+        const rank = wanted.includes(full) ? 3 : wanted.includes(last) ? 2 : wanted.includes(program) ? 1 : 0
+        if (rank > (best?.rank ?? 0)) best = { id, rank }
+      }
+      return best?.id ?? null
+    },
     activate(target) {
       const hwnd = BigInt(target.split(':')[0])
       // A stale window handle can be reused by a different process.
@@ -477,12 +552,13 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
       // Compare physical positions too, falling back to the old check on failure.
       const physical = api.physicalPosition?.()
       const esc = down(vk.escape)
-      const buttons = Number(down(1)) | (Number(down(2)) << 1) | (Number(down(4)) << 2)
+      const primary = swapped() ? 2 : 1
+      const buttons = Number(down(primary)) | (Number(down(3 - primary)) << 1) | (Number(down(4)) << 2)
       // Only sample aggregate interaction time, Esc, and pointer buttons.
       // No keyboard hooks, key histories or clipboard access.
       const tick = api.lastInput()
       consumeSynthetic(tick)
-      const typing =
+      const stationary =
         !!previous &&
         tick !== last &&
         !esc &&
@@ -491,6 +567,9 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
         previous.y === pos.y &&
         (!previousPhysical || !physical || (previousPhysical.x === physical.x && previousPhysical.y === physical.y)) &&
         previous.buttons === buttons
+      const typing = stationary && userPressedKey()
+      // Forget our own keys as soon as their input has arrived.
+      if (!stationary && sentKeys && !pendingSynthetic) userPressedKey()
       previousPhysical = physical
       previous = { ...pos, esc, buttons }
       last = tick

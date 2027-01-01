@@ -608,7 +608,7 @@ export async function requestPlan(
         quotaRetries++
         backoff = base * quotaRetries
       } else if (
-        task.reviewing &&
+        (task.reviewing || buffered) &&
         !stream &&
         !emitted &&
         !retriedTransient &&

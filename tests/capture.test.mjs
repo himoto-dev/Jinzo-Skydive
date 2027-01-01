@@ -3,6 +3,7 @@ import test from 'node:test'
 import { toPoint } from '../src/actions.mjs'
 import { clearPanelPosition, maskScreenRect, panelCornerPosition, panelPointsFor, viewport } from '../src/viewport.mjs'
 import { snapshot, snapshotWithMeta, targetPadding, selectDisplaySource } from '../desktop/capture.mjs'
+import { captureSizeFor } from '../desktop/chat-vision.mjs'
 import { textPlan } from '../desktop/text-model.mjs'
 import { requestText, withScreenshotCoordinates } from '../desktop/vision.mjs'
 
@@ -761,4 +762,82 @@ test('3A-2: maskScreenRect and snapshotWithMeta map padded masks back to screen 
     assert.ok(m.x <= raw.x && m.y <= raw.y)
     assert.ok(m.x + m.width >= raw.x + raw.width && m.y + m.height >= raw.y + raw.height)
   }
+})
+
+// 縮めた画面では、Muse Glimmerが隣のボタンを押してしまう。大きさの上限はモデルごとに渡せる。
+test('frameLayout は渡された大きさまで画面を大きく保ち、隠す範囲も同じ倍率にする', async () => {
+  const { frameLayout } = await import('../src/viewport.mjs')
+  const size = { width: 2560, height: 1600, zoom: 4 / 3 }
+  const display = { x: 0, y: 0, width: 1920, height: 1080 }
+  const panel = { x: 300, y: 60, width: 600, height: 90 }
+  const layout = frameLayout({ display, region: null, panel, size }, 1920, 1080)
+  assert.deepEqual([layout.width, layout.height], [2560, 1440])
+  assert.deepEqual(layout.mask, [396, 76, 808, 128])
+  const masked = maskScreenRect({ display, region: null, panel }, 1920, 1080, layout)
+  assert.ok(masked.x <= 297 && masked.x >= 295, JSON.stringify(masked))
+  assert.ok(masked.x + masked.width >= 903 && masked.x + masked.width <= 905, JSON.stringify(masked))
+
+  // MacのRetinaと4Kは、実際の画素から必要な分だけ縮める。
+  const retina = { x: 0, y: 0, width: 1512, height: 982 }
+  const mac = frameLayout({ display: retina, region: null, panel, size }, 3024, 1964)
+  assert.ok(mac.width <= 2560 && mac.height <= 1600 && (mac.width === 2560 || mac.height === 1600))
+  const wide = frameLayout({ display: { ...display, width: 3840, height: 2160 }, region: null, panel, size }, 3840, 2160)
+  assert.deepEqual([wide.width, wide.height], [2560, 1440])
+  // 小さく選んだ範囲を、ぼやけるほど引き伸ばさない。
+  const small = frameLayout({ display, region: { x: 0, y: 0, width: 300, height: 300 }, panel, size }, 1920, 1080)
+  assert.deepEqual([small.width, small.height], [400, 400])
+  // 何も渡さなければ今までどおり。
+  const usual = frameLayout({ display, region: null, panel }, 1920, 1080)
+  assert.deepEqual([usual.width, usual.height], [1440, 810])
+})
+
+test('撮影は、モデルに合わせた大きさで画面を渡す', async () => {
+  const display = { id: 1, scaleFactor: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, size: { width: 1920, height: 1080 } }
+  let encoded
+  const platform = {
+    desktopCapturer: {
+      getSources: async ({ thumbnailSize }) => [{ display_id: '1', thumbnail: mockFrame(thumbnailSize) }],
+    },
+    nativeImage: {
+      createFromBitmap(_pixels, size) {
+        encoded = size
+        return { toJPEG: () => Buffer.from('jpeg') }
+      },
+    },
+    screen: { getAllDisplays: () => [display] },
+  }
+  const take = (options) =>
+    snapshot(
+      platform,
+      { display, assertDisplay() {} },
+      { getBounds: () => ({ x: 0, y: 0, width: 100, height: 40 }) },
+      null,
+      new AbortController().signal,
+      true,
+      options,
+    )
+  await take({ size: captureSizeFor('muse-glimmer-1.5') })
+  assert.deepEqual(encoded, { width: 2560, height: 1440 })
+  await take({ size: captureSizeFor('other-model') })
+  assert.deepEqual(encoded, { width: 1440, height: 810 })
+})
+
+test('文字の読み取りには今までの大きさの画面を渡す', async () => {
+  const { readableFrame } = await import('../desktop/capture.mjs')
+  const calls = []
+  const nativeImage = {
+    createFromDataURL: (url) => {
+      const [width, height] = url.split('x').map(Number)
+      return {
+        isEmpty: () => false,
+        getSize: () => ({ width, height }),
+        resize: (size) => (calls.push(size), { toJPEG: () => Buffer.from('small') }),
+      }
+    },
+  }
+  assert.equal(readableFrame(nativeImage, '2560x1440'), 'data:image/jpeg;base64,' + Buffer.from('small').toString('base64'))
+  assert.deepEqual(calls, [{ width: 1440, height: 810, quality: 'good' }])
+  assert.equal(readableFrame(nativeImage, '1440x960'), '1440x960')
+  assert.equal(readableFrame(nativeImage, '900x600'), '900x600')
+  assert.equal(readableFrame({ createFromDataURL: () => { throw Error('broken') } }, 'x'), 'x')
 })

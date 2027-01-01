@@ -22,6 +22,8 @@ export const NEARBY_CLICK_RADIUS = 40
 // Retries of one control land closer together than this; neighbouring keys do not.
 export const NUDGE_RADIUS = 24
 export const READ_ONLY_STALL_ROUNDS = 3
+// An app that is still starting needs more patience than going round in circles.
+export const WAIT_STALL_ROUNDS = 8
 export const REDIRECT_LOOP_HOPS = 3
 export const MAX_STABLE_BATCH_UNITS = 4
 export const MAX_STABLE_BATCH_ACTIONS = 8
@@ -335,6 +337,7 @@ export function createTaskProgress({
   let dispatchSeq = 0
   let lastObservation = null
   let readOnlyStreak = 0
+  let onlyWaiting = true
   let noChangeScrollStreak = 0
   let lastScrollSign = null
   let nearbyNoChange = null // { focus, anchor: { x, y }, count, lastRound, smallUpdate }
@@ -366,6 +369,13 @@ export function createTaskProgress({
     lastScrollSign = null
     redirectLoopUrl = ''
     stallEpisode = null
+  }
+
+  // The person looked at the screen and chose to go on. An input whose result is
+  // unknown stays guarded.
+  function resumed() {
+    clearStallProgress()
+    mutatingHistory.length = 0
   }
 
   function settleHint() {
@@ -790,8 +800,10 @@ export function createTaskProgress({
 
     // 4. Multi-round read-only stall (operate mode only).
     if (!guide && list.every(isReadOnlyAction)) {
+      if (!readOnlyStreak) onlyWaiting = true
+      onlyWaiting &&= list.every((a) => a.name === 'wait')
       readOnlyStreak++
-      if (readOnlyStreak >= readOnlyLimit) {
+      if (readOnlyStreak >= (onlyWaiting ? Math.max(readOnlyLimit, WAIT_STALL_ROUNDS) : readOnlyLimit)) {
         return escalate('readonly_stall', first, { rejectedAction: describe(first) })
       }
       return { status: 'ok' }
@@ -882,6 +894,7 @@ export function createTaskProgress({
     recordObservation,
     recordFileTimeout,
     evaluateProposal,
+    resumed,
     markDispatched,
     confirmDispatched,
     markDispatchedTimeout,

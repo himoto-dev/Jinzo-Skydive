@@ -70,7 +70,10 @@ test('every action carries a note, so the next turn knows what was already done'
 test('an unusable note never costs the action itself', async () => {
   const send = async (note) => (await run(reply({ tool_calls: [call(JSON.stringify({ actions: [{ ...click, note }] }))] }))).actions
   assert.deepEqual(await send('1を入力。\n次は2'), [{ ...click, note: '1を入力。 次は2' }])
-  assert.deepEqual(await send('あ'.repeat(500)), [{ ...click, note: 'あ'.repeat(200) }])
+  // 長いメモは真ん中を省く。末尾の「残り」が切れると、次の回で続きが分からなくなる。
+  const [{ note: long }] = await send('済み 1, 2, ' + 'あ'.repeat(500) + ' / 残り 7, 2, =')
+  assert.ok(long.length <= 180, String(long.length))
+  assert.match(long, /^済み 1, 2, .*…あ+ \/ 残り 7, 2, =$/)
   for (const note of ['', ' \n ', null, 7, { text: 'x' }]) assert.deepEqual(await send(note), [click])
 })
 
@@ -160,4 +163,51 @@ test('the connection check refuses what a real task would refuse', async () => {
   const done = JSON.stringify({ actions: [{ name: 'done', text: 'blue' }] })
   const send = async () => reply({ content: done, tool_calls: [call(done), call(done)] }, 'stop')
   assert.equal(await probeConnection(draft, { send }), 'actionFormat')
+})
+
+// 1回だけ形が崩れた応答で、作業全体が「模型没有完成响应」で終わっていた。実行はせず、1回だけ聞き直す。
+test('an unusable answer is asked for once more, and never run', async () => {
+  const good = () => reply({ tool_calls: [call()] })
+  for (const [why, bad] of Object.entries({
+    '2回呼んだ': () => reply({ tool_calls: [call(), call()] }),
+    '空': () => reply({}, 'stop'),
+    '文の中の命令': () => reply({ content: 'この例は実行しないでください。' + plan }, 'stop'),
+    '途中で切れたJSON': () => reply({ tool_calls: [call('{"actions":[')] }),
+    '知らないキー': () => reply({ tool_calls: [call(JSON.stringify({ actions: [{ name: 'key', key: 'f13' }] }))] }),
+  })) {
+    const { actions, bodies } = await run((n) => (n === 1 ? bad() : good()))
+    assert.deepEqual(actions, [click], why)
+    assert.equal(bodies.length, 2, why)
+    // 温度0なので、同じ質問には同じ答えが返る。何が悪かったかを伝える。
+    assert.match(JSON.stringify(bodies[1].messages.at(-1)), /could not be used/, why)
+    let n = 0
+    await assert.rejects(run(() => (n++, bad())), why)
+    assert.equal(n, 2, why)
+  }
+})
+
+test('a server that restarts or drops the connection is asked once more', async () => {
+  for (const fail of [() => new Response('', { status: 503 }), () => { throw new TypeError('fetch failed') }]) {
+    const { actions, bodies } = await run((n) => (n === 1 ? fail() : reply({ tool_calls: [call()] })))
+    assert.deepEqual(actions, [click])
+    assert.equal(bodies.length, 2)
+  }
+  let n = 0
+  await assert.rejects(run(() => { n++; throw new TypeError('fetch failed') }))
+  assert.equal(n, 2)
+})
+
+// 「Enter」や「Ctrl+A」、文字列の数値は意味がはっきりしているのに、作業ごと止まっていた。
+test('key names and numbers are accepted the way the model writes them', async () => {
+  const send = async (...actions) => (await run(reply({ tool_calls: [call(JSON.stringify({ actions }))] }))).actions
+  for (const [written, key] of Object.entries({
+    Enter: 'enter', Return: 'enter', ESC: 'escape', 'Ctrl+A': 'primary+a', 'cmd+c': 'primary+c', 'Control + Shift + Tab': 'primary+shift+tab',
+    ArrowLeft: 'left', PageDown: 'pagedown', ' tab ': 'tab', 'Primary+T': 'primary+t',
+  })) assert.deepEqual(await send({ name: 'key', key: written }), [{ name: 'key', key }], written)
+  assert.deepEqual(await send({ name: 'click', x: '291', y: '283' }), [click])
+  assert.deepEqual(await send({ name: 'scroll', dy: '300' }), [{ name: 'scroll', dy: 300 }])
+  // 使えない組み合わせは、これまでどおり受け取らない。
+  for (const key of ['alt+f4', 'ctrl+w', 'win+r', 'ctrl+alt+delete']) await assert.rejects(send({ name: 'key', key }), key)
+  await assert.rejects(send({ name: 'click', x: '', y: '283' }))
+  await assert.rejects(send({ name: 'click', x: 'left', y: 283 }))
 })

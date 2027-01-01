@@ -1,4 +1,4 @@
-import { parseResult, sameAction } from '../src/actions.mjs'
+import { delay, keys, parseResult, sameAction } from '../src/actions.mjs'
 import { plannerInstructions, requestText, withScreenshotCoordinates } from './vision.mjs'
 import { StreamError, planDeadline, requestPlan } from './action-stream.mjs'
 import { isDeepSeekTextModel } from './text-model.mjs'
@@ -34,6 +34,14 @@ export function isClaudeVisionModel(model) {
 export function isMuseGlimmerModel(model) {
   const name = typeof model === 'string' ? model.trim() : ''
   return /(?:^|\/)muse[-_.]?glimmer(?:[-_.:]|$)/i.test(name)
+}
+
+// On a smaller picture Muse Glimmer presses the neighbour of a small button: the
+// + of a calculator instead of the − above it. Every model gets the usual size
+// unless it is listed here.
+const museGlimmerScreenshot = Object.freeze({ width: 2560, height: 1600, zoom: 4 / 3 })
+export function captureSizeFor(model) {
+  return isMuseGlimmerModel(model) ? museGlimmerScreenshot : undefined
 }
 
 // Muse Glimmer likes to say what it is about to do ("Opening the mail.") before
@@ -92,15 +100,23 @@ export const museGlimmerRequest = Object.freeze({
   tool_choice: 'required',
 })
 const jsonOnly = 'Output the JSON object only. The first character of your reply must be {.'
+// The temperature is 0, so the same question would get the same answer again.
+const askedAgain =
+  'Your previous reply could not be used and nothing was performed. Reply once more with exactly one ' +
+  'set of actions in the required format, using only the documented action names, keys and numeric coordinates.'
+
+const withText = (body, text) => ({
+  ...body,
+  messages: body.messages.map((message, i) =>
+    i === body.messages.length - 1
+      ? { ...message, content: [...message.content, { type: 'text', text }] }
+      : message,
+  ),
+})
 
 // For a server started without tool calls.
 export function withoutActTool({ tools: _tools, tool_choice: _choice, ...body }) {
-  const messages = body.messages.map((message, i) =>
-    i === body.messages.length - 1
-      ? { ...message, content: [...message.content, { type: 'text', text: jsonOnly }] }
-      : message,
-  )
-  return { ...body, messages }
+  return withText(body, jsonOnly)
 }
 
 // Exactly one call to the known tool, otherwise nothing.
@@ -108,7 +124,29 @@ export function actToolText(message) {
   const calls = message?.tool_calls
   if (!Array.isArray(calls) || calls.length !== 1) return null
   const { name, arguments: text } = calls[0]?.function ?? {}
-  return name === actTool && typeof text === 'string' ? withUsableNotes(text) : null
+  return name === actTool && typeof text === 'string' ? withUsableFields(text) : null
+}
+
+const keyNames = {
+  control: 'primary', ctrl: 'primary', cmd: 'primary', command: 'primary', meta: 'primary', return: 'enter', esc: 'escape',
+  del: 'delete', spacebar: 'space', arrowleft: 'left', arrowright: 'right', arrowup: 'up', arrowdown: 'down',
+}
+
+// "Enter", "Ctrl+A" and "500" are clear. Whatever is still unknown stays for the parser to reject.
+function withPlainValues(item) {
+  if (typeof item.key === 'string') {
+    const key = item.key.trim().toLowerCase().split(/\s*\+\s*/).map((part) => keyNames[part] ?? part).join('+')
+    if (keys.has(key)) item.key = key
+  }
+  for (const field of ['x', 'y', 'x2', 'y2', 'dx', 'dy', 'ms'])
+    if (typeof item[field] === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(item[field])) item[field] = Number(item[field])
+}
+
+// The memo ends with what remains, so leave out its middle. The history keeps 180 characters.
+function shortNote(note) {
+  if (note.length <= 180) return note
+  const loneHalf = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+  return (note.slice(0, 70) + '…' + note.slice(-109)).replace(loneHalf, '')
 }
 
 const isLooseNote = (item) =>
@@ -117,7 +155,7 @@ const isLooseNote = (item) =>
 
 // A note is only a memo and the tool asks for one every time, so a note that is
 // too long or spans lines must not reject the action it came with.
-function withUsableNotes(text) {
+function withUsableFields(text) {
   let plan
   try {
     plan = JSON.parse(text)
@@ -136,8 +174,10 @@ function withUsableNotes(text) {
     plan.actions = steps
   }
   for (const item of plan.actions) {
-    if (!item || typeof item !== 'object' || !Object.hasOwn(item, 'note')) continue
-    const note = typeof item.note === 'string' ? item.note.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 200) : ''
+    if (!item || typeof item !== 'object') continue
+    withPlainValues(item)
+    if (!Object.hasOwn(item, 'note')) continue
+    const note = typeof item.note === 'string' ? shortNote(item.note.replace(/[\s\p{Cc}]+/gu, ' ').trim()) : ''
     if (note) item.note = note
     else delete item.note
   }
@@ -582,6 +622,15 @@ export async function planChatVision(provider, task, image, signal, send = fetch
   // The command is complete only when the whole call has arrived.
   let buffered = Boolean(format) || useActTool
   let retriedLength = false
+  let retriedConnection = false
+  let retriedAnswer = false
+  // Nothing has run yet, so one bad reply need not end the whole task.
+  const askAgain = () => {
+    if (!useActTool || retriedAnswer) return false
+    retriedAnswer = true
+    baseBody = withText(baseBody, askedAgain)
+    return true
+  }
   for (;;) {
     let res, data, axContext
     // A later stroke can invalidate the entire plan. Hold the channel until
@@ -620,6 +669,11 @@ export async function planChatVision(provider, task, image, signal, send = fetch
         }
         throw Error(e.message)
       }
+      if (useActTool && !retriedConnection && e.name !== 'TimeoutError') {
+        retriedConnection = true
+        await delay(700, combined)
+        continue
+      }
       throw Error(e.name === 'TimeoutError' ? '模型 45 秒内没有响应' : '模型连接失败，请检查网络和基础地址')
     }
     signal?.throwIfAborted()
@@ -644,6 +698,7 @@ export async function planChatVision(provider, task, image, signal, send = fetch
         !(toolText != null && finishReason === 'tool_calls')) ||
       (baseBody.tools && toolText == null && choice?.message?.tool_calls?.length)
     ) {
+      if (!choice?.message?.refusal && askAgain()) continue
       throw Error('模型没有完成响应')
     }
     const content = toolText ?? choice?.message?.content
@@ -653,9 +708,18 @@ export async function planChatVision(provider, task, image, signal, send = fetch
           .map((c) => c.text)
           .join('')
       : content
-    if (typeof text !== 'string' || !text.trim()) throw Error('模型没有完成响应')
+    if (typeof text !== 'string' || !text.trim()) {
+      if (askAgain()) continue
+      throw Error('模型没有完成响应')
+    }
     if (format) return format.decode(text)
-    const actions = parseResult(text, task.controls, axContext, mapCanvas)
+    let actions
+    try {
+      actions = parseResult(text, task.controls, axContext, mapCanvas)
+    } catch (e) {
+      if (askAgain()) continue
+      throw e
+    }
     if (bounds && actions.some((a) => deskCanvasOutside(a, bounds))) {
       if (retriedCanvas) throw Error('画布区域校验未通过，请在画布内绘制')
       retriedCanvas = true

@@ -671,6 +671,26 @@ export class Control {
     }
   }
 
+  // A scroll without a position turns the wheel where the pointer is. That can be
+  // another display, or a window other than the one being worked on.
+  aimScroll(a, followPointer) {
+    if (a.name !== 'scroll' || a.x != null || !this.capabilities.pointerSample) return a
+    this.observe()
+    const { area } = this
+    const bounds = this.target != null ? this.driver.windowBounds?.(this.target) : null
+    const left = Math.max(area.x, bounds?.x ?? area.x)
+    const top = Math.max(area.y, bounds?.y ?? area.y)
+    const width = Math.min(area.x + area.width, bounds ? bounds.x + bounds.width : Infinity) - left
+    const height = Math.min(area.y + area.height, bounds ? bounds.y + bounds.height : Infinity) - top
+    const window = width > 0 && height > 0 ? { x: left, y: top, width, height } : area
+    if (contains(followPointer ? area : window, this.sample)) return a
+    return {
+      ...a,
+      x: Math.round(((window.x + window.width / 2 - area.x) * 1000) / area.width),
+      y: Math.round(((window.y + window.height / 2 - area.y) * 1000) / area.height),
+    }
+  }
+
   async dodgePanelFor(a, signal, padding = 10) {
     if (this.dryRun || isAxClick(a) || this.panel.isDestroyed()) return
     if (a.name === 'scroll' && a.x == null) this.observe()

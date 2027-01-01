@@ -3383,23 +3383,29 @@ test('explicitly reviewed consecutive clicks on a visibly changing screen allow 
   assert.equal(reviewStates.length, 2)
   assert.ok(reviewStates.every((s) => s.countdownMs === 0 && s.review === nextBtnReviewed.review))
 
-  // A-B-A toggle loop is still blocked even with an explicit review reason.
+  // Going back once can be a keypad (5, 1, 5). A loop is still blocked before its
+  // third lap, even with an explicit review reason.
   const other = { name: 'click', x: 200, y: 388 }
   const aba = harness(
     {
       async plan(task) {
         await task.observeAfterInput(async () => 'f-' + task.history.length, String)
         if (task.history.length === 0) return [nextBtn]
-        if (task.history.length === 1) return [other]
+        if (task.history.length % 2) return [other]
         return [{ ...nextBtn, review: 'Toggle back' }]
       },
     },
     { desktop: true, mode: 'vision', fastClicks: true, countdown: false, quick: false },
   )
-  await aba.session.submit('Toggle')
+  const toggling = aba.session.submit('Toggle')
+  for (let i = 0; i < 80 && aba.session.state.phase !== 'error'; i++) {
+    if (aba.session.state.phase === 'review') aba.session.review(aba.session.state.id, true)
+    await new Promise((r) => setTimeout(r, 10))
+  }
+  await toggling
   assert.equal(aba.session.state.phase, 'error')
   assert.match(aba.session.state.text, /重复/)
-  assert.deepEqual(aba.actions, [nextBtn, other])
+  assert.deepEqual(aba.actions.map((a) => a.x), [nextBtn.x, other.x, nextBtn.x, other.x])
 })
 
 test('visibly advancing scroll and arrow keys can repeat up to 6 times and stop if the screen stalls', async () => {
@@ -3974,7 +3980,7 @@ test('repeat feedback suggests manual pagination review only for eligible consec
   const other = { ...click, x: 460 }
   const right = { ...click, name: 'rightClick' }
   const recover = { name: 'key', key: 'down' }
-  for (const steps of [[click, other, click], [right, right], [click, { ...click, name: 'doubleClick' }]]) {
+  for (const steps of [[click, other, click, other, click], [right, right], [click, { ...click, name: 'doubleClick' }]]) {
     const { state, feedback } = await runClickSequence(steps, { recover })
     assert.equal(state.phase, 'done')
     assert.equal(feedback.length, 1)

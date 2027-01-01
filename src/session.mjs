@@ -192,6 +192,36 @@ function canRepeatClick(task, a, config) {
   return previous === recent.at(-1) && same.length < 3
 }
 
+// A third lap over the same two to four buttons is a loop, not progress.
+function startsThirdLap(history, a) {
+  const spots = history.filter((b) => clicks.has(b.name))
+  return [2, 3, 4].some((size) => {
+    const laps = spots.slice(-2 * size)
+    return (
+      laps.length === 2 * size &&
+      sameSpot(a, laps[0]) &&
+      laps.slice(0, size).every((b, i) => sameSpot(b, laps[i + size]))
+    )
+  })
+}
+
+// A keypad goes back to an earlier button: 5, 1, 5. Another button was clicked
+// since then and the screen moved on, so this is a new step and not a repeat.
+function returnsToClick(task, a, config) {
+  if (!config.desktop || config.guide || task.flow || !task.progress) return false
+  if (a.name !== 'click' || a.messageReview) return false
+  if (task.before == null || task.frame == null || task.frame === task.before) return false
+  const index = task.history.findLastIndex((b) => clicks.has(b.name) && sameSpot(a, b))
+  const since = task.history.slice(index + 1)
+  return (
+    index >= 0 &&
+    !task.history[index].messageReview &&
+    since.some((b) => b.name === 'click') &&
+    since.every((b) => !isInput(b) || (b.name === 'click' && !b.messageReview)) &&
+    !startsThirdLap(task.history, a)
+  )
+}
+
 function repeatedClickFeedback(task, a, config) {
   if (a.messageReview || recentClicks(task.history).findLast((b) => sameSpot(a, b))?.messageReview)
     return 'This Send click repeats a recent action. Check whether the message was already sent. Do not resend it. For another requested reply, type the new draft and verify the recipient and complete text first.'
@@ -389,12 +419,15 @@ function checkModelStep(task, a, config) {
   const repeatedNonClick =
     scrollLoop ||
     (!clicks.has(a.name) &&
+      !countsWaits(task, a, config) &&
       last.length === 2 &&
       last.every((old) => repeatKey(old) === repeatKey(a)) &&
       !canRepeatNavigation(task, a, config))
   const frameChanged = task.before != null && task.frame != null && task.frame !== task.before
   const repeatedClickOrType =
-    repeatedInput(task.history, a, task.focus, task.pending, frameChanged) && !canRepeatClick(task, a, config)
+    repeatedInput(task.history, a, task.focus, task.pending, frameChanged) &&
+    !canRepeatClick(task, a, config) &&
+    !returnsToClick(task, a, config)
   const canRetry = canRecoverValidation(task, config) && !a[ocrTarget] && !isAxClick(a)
   const dragRepeat = a.name === 'drag' && !a.review && canRetry ? repeatedDrag(task.history, a, task.focus) : -1
   if (repeatedNonClick || repeatedClickOrType || dragRepeat >= 0) {
@@ -447,6 +480,11 @@ function oneInteraction(batch) {
   return batch.slice(0, end)
 }
 
+// Waiting for something to load is counted by task-progress.
+function countsWaits(task, a, config) {
+  return a.name === 'wait' && Boolean(config.desktop && task.progress)
+}
+
 function modelBatch(batch, adaptive, before, frame, allowUnchanged = false) {
   if (batch.slice(0, -1).some((a) => a.name === 'done')) throw Error('结束动作必须排在最后')
   const panel = batch.findIndex((a) => a.name === 'movePanel')
@@ -477,6 +515,7 @@ function batchSignature(task, config) {
     (canRepeatClick(task, task.pending[0], config) || canRepeatNavigation(task, task.pending[0], config))
   if (
     !allowSingle &&
+    !task.pending.every((a) => countsWaits(task, a, config)) &&
     task.previousBatch === signature &&
     (task.repeatedBatch || task.pending.some((a) => a.name === 'type'))
   ) {
@@ -548,7 +587,8 @@ async function modelPlan(host, task, config, memory, signal, { focus, inputHeld,
     if (focus === null || focus !== task.revisionTarget)
       throw Error('请在原窗口修改进行中的任务，或输入完整要求')
     task.revisionTargetVerified = true
-  } else if (rounds === 1 && config.reviseGoal) {
+  } else if (config.reviseGoal) {
+    // A task can move on to another app. A correction belongs where it is now.
     task.revisionTarget = focus
   }
   const turn = task.turn
@@ -1001,8 +1041,10 @@ export class Session {
     this.numberRequest = null
     if (this.task) {
       this.task.voiceSendEligible = false
+      const continues = reason === 'takeover' || reason === 'revise' || reason === 'revise-wait'
+      if (continues) this.task.landed?.()
       const keepRecovery =
-        (reason === 'takeover' || reason === 'revise' || reason === 'revise-wait') &&
+        continues &&
         Boolean(this.task.inputInFlight || this.task.interruptedInput)
       if (!keepRecovery) {
         const token = this.task.interruptedInput?.token ?? this.task.inputRecoveryToken
@@ -1154,6 +1196,7 @@ export class Session {
     this.cancelClassify()
     this.task.pausedDuring = undefined
     this.task.voiceBargeIn = false
+    this.task.progress?.resumed?.()
     if (this.task.awaitingRevision) return this.stop('修改未完成，请重新下令')
     if (this.task.external) return this.stop('外部操作已中断，请重新下令')
     if (this.task.flow?.closed && !this.task.flow.finalText) return this.stop('语音步骤已中断，请重新下令')
@@ -1645,6 +1688,12 @@ export class Session {
       ...(historyLabel ? { historyLabel: String(historyLabel).slice(0, 120) } : {}),
       revisions,
       ...(revisions && prev.skipMemory ? { skipMemory: true } : {}),
+      // The draft on the screen is still the same one.
+      ...(revisions && {
+        previousSend: prev.previousSend,
+        sensitiveDraft: prev.sensitiveDraft,
+        multilineDraft: prev.multilineDraft,
+      }),
       progress: createTaskProgress(),
       revisionTarget: revisions ? prev.revisionTarget : undefined,
       ...(revisions && { revisionTargetVerified: false }),
@@ -2816,6 +2865,7 @@ export class Session {
         }
       : undefined
     task.pending.shift()
+    task.landed = null
     const dispatchEpoch = task.voiceEpoch
     const dispatch = guardVoice ? { controller: new AbortController() } : null
     const beforePress = task.checkClick
@@ -2873,6 +2923,19 @@ export class Session {
             generation: task.progress.generation,
           })
         : null
+    const settled = { focus, axClick, resolvedAx, approvalContext, explicitPolicy }
+    // The host still waits for the screen to settle after the input has arrived.
+    // A pause or a correction in that time finds the step done, not in doubt.
+    const landed = () => {
+      if (this.task !== task || task.dispatchedAction !== a || !task.inputInFlight || task.workflow || task.external) return
+      task.landed = () => {
+        task.landed = null
+        if (!task.inputInFlight) return
+        if (dispatchEntry) task.progress?.confirmDispatched?.(dispatchEntry, { verified: true })
+        this.#recordStep(task, cfg, a, stepRecord, settled)
+        this.#finishStep(task, cfg, a, settled)
+      }
+    }
     if (a.name === 'wait') await delay(a.ms, signal)
     else if (cfg.dryRun && typeof this.host.perform !== 'function' && !visibleOnly.has(a.name)) {
       if (a.x != null && a.y != null) {
@@ -2910,6 +2973,7 @@ export class Session {
           beforePress,
           verifyAx,
           reportInputProgress,
+          landed,
         )
         if (dispatchEntry) task.progress?.confirmDispatched?.(dispatchEntry, { verified: true })
       } catch (error) {
@@ -2918,7 +2982,9 @@ export class Session {
           if (pause?.status === 'pause') return this.takeOver(pause.message)
         }
         if (!dispatch?.controller.signal.aborted || parent.aborted) throw error
-        if (this.voiceHold?.task !== task && !inputProgress?.dispatched && !inputProgress?.uncertain) throw error
+        if (task.landed) {
+          if (dispatchEntry) task.progress?.confirmDispatched?.(dispatchEntry, { verified: true })
+        } else if (this.voiceHold?.task !== task && !inputProgress?.dispatched && !inputProgress?.uncertain) throw error
       } finally {
         if (task.dispatchedAction === a) task.dispatchedSettled = true
         if (task.interruptedInput?.action === a) {
@@ -2941,20 +3007,14 @@ export class Session {
       if (dispatch?.controller.signal.aborted) {
         while (this.voiceHold?.task === task) await this.waitForVoiceInput(task, parent)
         parent.throwIfAborted()
-        return this.takeOver('输入已中断，请确认后重新下令')
+        if (!task.landed) return this.takeOver('输入已中断，请确认后重新下令')
       }
     }
-    return this.#settleStep(task, cfg, a, signal, stepRecord, {
-      focus,
-      axClick,
-      resolvedAx,
-      approvalContext,
-      explicitPolicy,
-    })
+    return this.#settleStep(task, cfg, a, signal, stepRecord, settled)
   }
 
-  async #settleStep(task, cfg, a, signal, stepRecord, { focus, axClick, resolvedAx, approvalContext, explicitPolicy }) {
-    signal.throwIfAborted()
+  // Everything that is known as soon as the input has arrived.
+  #recordStep(task, cfg, a, stepRecord, { focus, axClick, resolvedAx }) {
     if (typeof task.activity.settleStep === 'function') {
       task.activity.settleStep(stepRecord, cfg.dryRun ? 'previewed' : 'executed')
     } else {
@@ -3007,6 +3067,12 @@ export class Session {
     if (focus != null) Object.defineProperty(a, actionFocus, { value: focus, enumerable: false, configurable: true })
     task.history.push(a)
     task.spentSteps = (task.spentSteps ?? 0) + 1
+  }
+
+  async #settleStep(task, cfg, a, signal, stepRecord, settled) {
+    signal.throwIfAborted()
+    const { focus } = settled
+    this.#recordStep(task, cfg, a, stepRecord, settled)
     if (task.workflow) {
       const wf = task.workflow
       const verifier = wf.verifyStep || this.host.verifyWorkflowStep
@@ -3028,7 +3094,22 @@ export class Session {
       wf.currentStep = null
       wf.currentControlLabel = ''
       wf.stepMeta = null
-    } else if (!cfg.dryRun && !task.external) {
+    }
+    this.#finishStep(task, cfg, a, settled)
+    if (
+      a.name !== 'wait' &&
+      a.name !== 'movePanel' &&
+      ((!task.local && !task.pending.length && !(task.adaptive && isInput(a))) || task.pending[0]?.name === 'locate')
+    ) {
+      const simple = ['move', 'type', 'mark', 'clear'].includes(a.name)
+      const fastClick = !task.local && a.name === 'click' && task.frame != null
+      const settleMs = simple ? 72 : fastClick ? 80 : 160
+      await delay(cfg.speed === 'fast' ? settleMs : 160, signal)
+    }
+  }
+
+  #finishStep(task, cfg, a, { approvalContext, explicitPolicy }) {
+    if (!task.workflow && !cfg.dryRun && !task.external) {
       task.recordedSteps ??= []
       if (cfg.desktop) {
         const app = approvalContext.focusName
@@ -3038,6 +3119,7 @@ export class Session {
       task.recordedSteps.push(buildRecordedStep(a, approvalContext, cfg, this.host))
     }
     task.inputInFlight = null
+    task.landed = null
     task.inputProgress = null
     if (task.inputRecoveryToken != null) this.host.releaseInputRecovery?.(task.inputRecoveryToken)
     task.inputRecoveryToken = null
@@ -3058,16 +3140,6 @@ export class Session {
         task.sensitiveDraft = false
         task.multilineDraft = false
       }
-    }
-    if (
-      a.name !== 'wait' &&
-      a.name !== 'movePanel' &&
-      ((!task.local && !task.pending.length && !(task.adaptive && isInput(a))) || task.pending[0]?.name === 'locate')
-    ) {
-      const simple = ['move', 'type', 'mark', 'clear'].includes(a.name)
-      const fastClick = !task.local && a.name === 'click' && task.frame != null
-      const settleMs = simple ? 72 : fastClick ? 80 : 160
-      await delay(cfg.speed === 'fast' ? settleMs : 160, signal)
     }
   }
 }

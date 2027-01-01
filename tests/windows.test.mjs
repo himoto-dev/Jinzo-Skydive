@@ -917,3 +917,83 @@ test('Windows type only reports uncertain input progress when SendInput was atte
     driver.close()
   }
 })
+
+// GetLastInputInfo はマウスのわずかな揺れやホイールでも変わる。時刻だけで「キーを押した」と決めると、触っただけで作業が止まる。
+test('Windows reports typing only when a key was really pressed', async () => {
+  const { driver, env, api } = fixture()
+  const keys = { held: false, pressed: false }
+  api.keyboard = () => {
+    const seen = { ...keys }
+    keys.pressed = false
+    return seen
+  }
+  driver.sample()
+  // ホイールや、座標が変わらないほどのマウスの動き。
+  env.tick++
+  assert.equal(driver.sample().typing, false)
+  // 文字の入力中でも、キーでなければ中断しない。
+  await driver.type('draft', new AbortController().signal, () => env.tick++)
+  assert.equal(env.batches.length, 1)
+  assert.equal(driver.sample().typing, false)
+  // 実際に押したキーは、離した後でもわかる。
+  keys.pressed = true
+  env.tick++
+  assert.equal(driver.sample().typing, true)
+  keys.held = true
+  env.tick++
+  assert.equal(driver.sample().typing, true)
+  env.tick++
+  assert.throws(() => driver.key('enter'), /检测到手动按键/)
+})
+
+test('Windows does not mistake its own late keystrokes for the user', async () => {
+  const { driver, env, api } = fixture({ asyncTick: true })
+  let pressed = false
+  api.keyboard = () => {
+    const seen = { held: false, pressed }
+    pressed = false
+    return seen
+  }
+  driver.sample()
+  driver.key('enter')
+  pressed = true // 自分が送った Enter も「押された」と見える。
+  env.tick++
+  assert.equal(driver.sample().typing, false)
+  env.clock += 80
+  env.tick++ // 同じ入力の2回目の更新が、猶予を過ぎてから届く。
+  assert.equal(driver.sample().typing, false)
+  pressed = true
+  env.tick++
+  assert.equal(driver.sample().typing, true)
+})
+
+test('Windows presses the intended button when the user has swapped the mouse buttons', () => {
+  const { driver, env, api } = fixture()
+  const metric = api.metric
+  api.metric = (index) => (index === 23 ? 1 : metric(index)) // SM_SWAPBUTTON
+  driver.button('left', true)
+  driver.button('left', false)
+  driver.button('right', true)
+  driver.button('right', false)
+  assert.deepEqual(env.batches.map(([[flags]]) => flags), [8, 16, 2, 4])
+})
+
+test('Windows finds the window of a named app by its title or program', () => {
+  const { driver, api } = fixture()
+  const windows = [
+    { hwnd: 11, pid: 91, title: 'メモ帳の使い方 - Google Chrome', program: 'chrome' },
+    { hwnd: 12, pid: 92, title: '', program: 'notepad' },
+    { hwnd: 13, pid: 93, title: 'タイトルなし - メモ帳', program: 'notepad' },
+    { hwnd: 14, pid: 94, title: '電卓', program: 'ApplicationFrameHost' },
+    { hwnd: 15, pid: 95, title: 'general | Slack', program: 'slack' },
+  ]
+  api.appWindows = () => windows
+  api.owner = (hwnd) => windows.find((w) => BigInt(w.hwnd) === BigInt(hwnd))?.pid ?? 0
+  api.processName = (pid) => windows.find((w) => w.pid === pid)?.program
+  assert.equal(driver.appWindow(['メモ帳']), '13:93')
+  assert.equal(driver.appWindow(['電卓', 'Calculator']), '14:94')
+  assert.equal(driver.appWindow(['Google Chrome']), '11:91')
+  assert.equal(driver.appWindow(['Slack']), '15:95')
+  assert.equal(driver.appWindow(['Excel']), null)
+  assert.equal(driver.appWindow(['', undefined]), null)
+})

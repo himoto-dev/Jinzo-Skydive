@@ -42,7 +42,10 @@ export function viewport(bounds, selection) {
   return { x: bounds.x + x, y: bounds.y + y, width, height }
 }
 
-export function frameLayout({ display, region, panel }, videoWidth, videoHeight) {
+// The largest picture to send, and how far a smaller screen may be enlarged for it.
+export const defaultSize = Object.freeze({ width: 1440, height: 960, zoom: 1 })
+
+export function frameLayout({ display, region, panel, size }, videoWidth, videoHeight) {
   const rect = viewport(display, region)
   if (!(
     display?.width > 0 &&
@@ -59,7 +62,8 @@ export function frameLayout({ display, region, panel }, videoWidth, videoHeight)
   const y = Math.ceil((rect.y - display.y) * sy)
   const w = Math.floor((rect.x + rect.width - display.x) * sx) - x
   const h = Math.floor((rect.y + rect.height - display.y) * sy) - y
-  const scale = Math.min(1440 / w, 960 / h, 1)
+  const limit = size ?? defaultSize
+  const scale = Math.min(limit.width / w, limit.height / h, limit.zoom)
   const width = Math.round(w * scale)
   const height = Math.round(h * scale)
   if (!width || !height) throw Error('无效的屏幕尺寸')
@@ -69,7 +73,7 @@ export function frameLayout({ display, region, panel }, videoWidth, videoHeight)
     Math.ceil(panel.width * sx * scale) + 8,
     Math.ceil(panel.height * sy * scale) + 8,
   ]
-  return { source: [x, y, w, h], width, height, mask }
+  return { source: [x, y, w, h], width, height, scale, mask }
 }
 
 // Conservatively map a painted output pixel mask back to screen logical DIPs so
@@ -79,6 +83,7 @@ export function maskScreenRect({ display, region, panel }, videoWidth, videoHeig
     source: [x, y, w, h],
     width,
     height,
+    scale,
     mask,
   } = layout ?? frameLayout({ display, region, panel }, videoWidth, videoHeight)
   const left = Math.max(0, mask[0])
@@ -88,7 +93,6 @@ export function maskScreenRect({ display, region, panel }, videoWidth, videoHeig
   if (right <= left || bottom <= top) return null
   const sx = videoWidth / display.width
   const sy = videoHeight / display.height
-  const scale = Math.min(1440 / w, 960 / h, 1)
   const srcLeft = Math.min(left / scale, (left * w) / width)
   const srcTop = Math.min(top / scale, (top * h) / height)
   const srcRight = Math.max(right / scale, (right * w) / width)
