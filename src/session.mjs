@@ -2307,6 +2307,10 @@ export class Session {
         focus: task.focus,
         frameHash: task.frame,
         visibleChanged,
+        smallUpdate: Boolean(
+          !visibleChanged && task.priorEvidence && task.evidence &&
+            this.host.hasSmallUpdate?.(task.priorEvidence, task.evidence),
+        ),
         generation: task.progress.generation,
       })
       if (obsVerdict?.status === 'verified' && obsVerdict.skipAction) {

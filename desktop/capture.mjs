@@ -254,6 +254,29 @@ export function compareEvidence(
   return { changed: changedPixels >= 6, target, body, relevant: target || body || list }
 }
 
+// A digit or a sign can appear away from the click and be far too small for
+// compareEvidence. It can also be an animation, so it never proves that a click
+// worked: it only tells neighbouring controls apart from nudging a dead one.
+export function hasSmallUpdate(before, after) {
+  if (!comparable(before, after)) return false
+  const a = features.get(before),
+    b = features.get(after)
+  const { width, height } = before
+  const columns = new Set()
+  let count = 0
+  // The outside edges hold clocks and status bars.
+  for (let y = Math.ceil(height * 0.08); y < height * 0.92; y++) {
+    for (let x = Math.ceil(width * 0.08); x < width * 0.92; x++) {
+      const i = y * width + x
+      if (a[i] === masked || b[i] === masked || distance(a[i], b[i]) < 32) continue
+      count++
+      columns.add(x)
+    }
+  }
+  // A blinking text caret is only one or two columns wide.
+  return count >= 12 && columns.size >= 5
+}
+
 // Align two crops of the already masked observations. The model sees
 // only the selected region, never an additional desktop capture.
 export function selectionPanels(nativeImage, before, after, point) {

@@ -54,6 +54,7 @@ import {
   isTargetStable,
   isTargetUnmasked,
   targetPadding,
+  hasSmallUpdate,
 } from './capture.mjs'
 import {
   canUseAxCollector,
@@ -552,6 +553,7 @@ function followCursorDisplayIfUnlocked(reason = 'wake-follow-cursor') {
 
 const host = {
   hasVisibleProgress,
+  hasSmallUpdate,
   knownApps: () => knownAppIndex.snapshot(),
   runKnownApp: (cmd, { guide, dryRun, approve, signal }) =>
     executeKnownAppAction(cmd, {

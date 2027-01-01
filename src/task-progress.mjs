@@ -19,6 +19,8 @@ import { containsSecretOrSensitive } from './workflows.mjs'
 
 export const SAME_SPOT_RADIUS = 8
 export const NEARBY_CLICK_RADIUS = 40
+// Retries of one control land closer together than this; neighbouring keys do not.
+export const NUDGE_RADIUS = 24
 export const READ_ONLY_STALL_ROUNDS = 3
 export const REDIRECT_LOOP_HOPS = 3
 export const MAX_STABLE_BATCH_UNITS = 4
@@ -335,7 +337,7 @@ export function createTaskProgress({
   let readOnlyStreak = 0
   let noChangeScrollStreak = 0
   let lastScrollSign = null
-  let nearbyNoChange = null // { focus, anchor: { x, y }, count, lastRound }
+  let nearbyNoChange = null // { focus, anchor: { x, y }, count, lastRound, smallUpdate }
   let stallEpisode = null // { kind, suggested, paused, dispatchSeqAtSuggest, trailLenAtSuggest, suggestedAtRound }
   let uncertain = null // { id, generation, action, kind, focus, dispatchedAt, beforeReceipts, beforeDirty, beforeRevision, filePath, text, settled }
   let uncertainSeq = 0
@@ -364,6 +366,10 @@ export function createTaskProgress({
     lastScrollSign = null
     redirectLoopUrl = ''
     stallEpisode = null
+  }
+
+  function settleHint() {
+    if (stallEpisode && !stallEpisode.paused) stallEpisode = null
   }
 
   function escalate(kind, subject, { forcePause = false, allowReplay = true, rejectedAction = '' } = {}) {
@@ -506,6 +512,7 @@ export function createTaskProgress({
     }
 
     const lastAct = lastDispatched?.action
+    const smallUpdate = !visibleChanged && !isFramePingPong && obs.smallUpdate === true
     const sameRetry = stallEpisode?.dispatchSeqAtSuggest === dispatchSeq &&
       lastObservation?.frameHash === frameHash && lastObservation?.focus === focus
     if (visibleChanged && !isFramePingPong && !loopedUrl && !sameRetry) {
@@ -522,13 +529,18 @@ export function createTaskProgress({
         if (
           nearbyNoChange &&
           nearbyNoChange.focus === focus &&
-          nearbySpot(lastAct, nearbyNoChange.anchor, nearbyRadius)
+          nearbySpot(lastAct, nearbyNoChange.anchor, smallUpdate ? NUDGE_RADIUS : nearbyRadius)
         ) {
           nearbyNoChange.count++
           nearbyNoChange.lastRound = round
+          nearbyNoChange.smallUpdate = smallUpdate
         } else {
-          nearbyNoChange = { focus, anchor: { x: lastAct.x, y: lastAct.y }, count: 1, lastRound: round }
+          nearbyNoChange = { focus, anchor: { x: lastAct.x, y: lastAct.y }, count: 1, lastRound: round, smallUpdate }
+          // Another control answered, so the hint about the earlier one is settled.
+          if (smallUpdate && !sameRetry) settleHint()
         }
+      } else if (lastAct.name === 'type') {
+        if (smallUpdate && !sameRetry) settleHint()
       } else if (lastAct.name === 'scroll' && (lastDispatched.focus == null || lastDispatched.focus === focus)) {
         const sign = `${Math.sign(lastAct.dy || 0)}:${Math.sign(lastAct.dx || 0)}`
         if (lastScrollSign === sign) noChangeScrollStreak++
@@ -545,6 +557,7 @@ export function createTaskProgress({
       frameHash,
       url: obs.url ? normalizeUrl(obs.url) : lastObservation?.url ?? '',
       visibleChanged,
+      smallUpdate,
       isFramePingPong: isFramePingPong || Boolean(sameRetry && lastObservation?.isFramePingPong),
     }
 
@@ -715,6 +728,12 @@ export function createTaskProgress({
     if (prev1.action.name === 'type' || prev2.action.name === 'type') {
       return prev2.action.name === 'type' && first.name === 'type' && prev2.action.text === first.text
     }
+    // Entering 1, 5, 1 on a keypad changes only the digits. Wait for a full second lap.
+    if (lastObservation?.smallUpdate) {
+      const prev4 = mutatingHistory.at(-4)
+      const prev3 = mutatingHistory.at(-3)
+      return actionMatchesForLoop(prev4, probe, nearbyRadius) && actionMatchesForLoop(prev3, prev1, nearbyRadius)
+    }
     return true
   }
 
@@ -797,7 +816,9 @@ export function createTaskProgress({
       nearbyNoChange &&
       nearbyNoChange.focus === focus &&
       nearbyNoChange.count >= 1 &&
-      nearbySpot(first, nearbyNoChange.anchor, nearbyRadius) &&
+      nearbySpot(first, nearbyNoChange.anchor, nearbyNoChange.smallUpdate ? NUDGE_RADIUS : nearbyRadius) &&
+      // A repeat that gives a reason is put to the person, who can see whether it is needed.
+      !(nearbyNoChange.smallUpdate && first.review) &&
       sameOcrOrCompatible(first, lastDispatched?.action)
     ) {
       return escalate('nearby_no_change', first, { rejectedAction: describe(first) })
