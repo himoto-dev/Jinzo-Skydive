@@ -159,6 +159,24 @@ export const SAFE_APP_ALIASES = Object.freeze({
   スラック: Object.freeze(['slack']),
   ターミナル: Object.freeze(['terminal', 'windows terminal']),
   カレンダー: Object.freeze(['calendar']),
+  // Names shown by Japanese macOS. The app files keep their English names.
+  計算機: Object.freeze(['calculator']),
+  写真: Object.freeze(['photos']),
+  ミュージック: Object.freeze(['music']),
+  メール: Object.freeze(['mail']),
+  テキストエディット: Object.freeze(['textedit']),
+  プレビュー: Object.freeze(['preview']),
+  マップ: Object.freeze(['maps']),
+  連絡先: Object.freeze(['contacts']),
+  メッセージ: Object.freeze(['messages']),
+  辞書: Object.freeze(['dictionary']),
+  アクティビティモニタ: Object.freeze(['activity monitor']),
+  ファインダー: Object.freeze(['finder']),
+  ブック: Object.freeze(['books']),
+  天気: Object.freeze(['weather']),
+  時計: Object.freeze(['clock']),
+  ボイスメモ: Object.freeze(['voice memos']),
+  ショートカット: Object.freeze(['shortcuts']),
   メモ: Object.freeze(['notes']),
   リマインダー: Object.freeze(['reminders']),
   設定: Object.freeze(['settings', 'system settings', 'system preferences']),
@@ -304,7 +322,8 @@ export function quickPlan(text, cfg, previous, now = performance.now(), knownApp
   }
   // Only explicit quoted labels on a configured OCR route can avoid the model.
   // An ambiguous label stops locally instead of falling back to coordinates.
-  const target = cfg.localOcr && quotedLabel.exec(s)
+  // 日本語の変換は名前に引用符を補うので、元の文に引用符があるときだけ通す。
+  const target = cfg.localOcr && (command === text || /[「『“"]/.test(text)) && quotedLabel.exec(s)
   if (target) {
     // Strip one layer only. Quotes or separators inside the label are literal.
     const label = target[2].slice(1, -1).trim()

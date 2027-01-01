@@ -1,6 +1,6 @@
 // Deterministic commands for offline use. No eval, OS shell or arbitrary key codes.
 import { action } from './actions.mjs'
-import { conditionalJapanese, fromJapanese, japaneseSeparator, maskKanjiWords, splitJapanese, vetoJapanese, withdrawnJapanese } from './japanese.mjs'
+import { conditionalJapanese, endsWithdrawn, fromJapanese, japaneseSeparator, maskKanjiWords, splitJapanese, vetoJapanese, withdrawnJapanese } from './japanese.mjs'
 
 const point = /(-?\d+)\s*[,， ]\s*(-?\d+)/g
 const themes = [
@@ -127,7 +127,7 @@ export function declined(text) {
   // ASR can drop a comma or mishear the lead-in to "not yet".
   if (/\b(?:no(?:pe)?(?:[, ]+thanks)?|not (?:yet|now))(?:,? please)?[.!！。]*$/i.test(words)) return true
   const last = parts.at(-1)
-  if (parts.length > 1 && vetoJapanese(last)) return true
+  if (endsWithdrawn(text)) return true
   if (parts.length > 1 && /^(?:no(?:pe)?\b|not (?:now|yet)\b|(?:please )?(?:wait|hold off|hold on)\b|稍等|等一下|算了|不用了|请?(?:暂时|先)?别动)/i.test(last))
     return true
   return parts.every(part => veto(part) || /^(?:等|谢谢|多谢|please|thanks|thank you|let me think)$/i.test(stripPolite(part, true)))

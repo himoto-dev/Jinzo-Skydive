@@ -17,15 +17,16 @@ const verbs = new Map([
   ['恢复布局', 'restore'],
 ])
 export function layoutCommand(text) {
+  // 日本語は「右半分の内容を要約して」のように文が続くので、名前の前に区切りが要る。
   const match = text
     .trim()
     .match(
-      /^(?:\/app\s+(open|switch|left|right|maximize|restore)\s+|(アプリを開く|アプリを切り替える|左半分|右半分|元の配置|打开应用|切换应用|左半屏|右半屏|最大化|恢复布局)\s*)(.+)$/i,
+      /^(?:\/app\s+(open|switch|left|right|maximize|restore)\s+|(アプリを開く|アプリを切り替える|左半分|右半分|元の配置|最大化(?=[\s:：]))[\s:：]+|(打开应用|切换应用|左半屏|右半屏|最大化(?![ぁ-ん])|恢复布局)\s*)(.+)$/i,
     )
   if (!match) return null
-  const name = match[3].trim()
+  const name = match[4].trim()
   if (!name || name.length > 100 || /[\/\\:\x00-\x1f]/.test(name) || name.startsWith('.')) return null
-  return { op: match[1]?.toLowerCase() || verbs.get(match[2]), name }
+  return { op: match[1]?.toLowerCase() || verbs.get(match[2] ?? match[3]), name }
 }
 
 export function appBundles(name, read = readdirSync) {

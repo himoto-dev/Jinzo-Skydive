@@ -1,9 +1,9 @@
 import * as local from '../src/local.mjs'
-import { controlJapanese, discardsRecording, endsWithdrawn, fromJapanese, unfinishedJapanese, withdrawnJapanese } from '../src/japanese.mjs'
+import { controlJapanese, discardsRecording, endsWithdrawn, fromJapanese, isJapanese, rejectsJapanese, unfinishedJapanese, withdrawnJapanese } from '../src/japanese.mjs'
 
 export function cancelled(text) {
   return (
-    local.withdrawnCommand(text) ||
+    (isJapanese(text) ? rejectsJapanese(text) : local.withdrawnCommand(text)) ||
     /^(?:撤销录音|撤回录音|discard (?:this |the )?recording)[。.!！]*$/i.test(text) ||
     /(?:^|[，,。.!！?？\s])(?:请?(?:停|停下|停止|暂停|撤回)(?:操作|执行)?|pause|pausa|paus[aá]|pará|det[eé]n(?:lo|te)?|cancela|cancel[aá])[。.!！?？]*$/iu.test(text)
   )
@@ -268,8 +268,8 @@ export function isCancelUtterance(text) {
   if (typeof text !== 'string') return false
   const phrase = text.normalize('NFC').trim()
   if (!phrase) return false
-  if (cancelled(phrase) || trailingCancel.test(phrase)) return true
-  if (endsWithdrawn(phrase)) return true
+  if (isJapanese(phrase) ? endsWithdrawn(phrase) : cancelled(phrase)) return true
+  if (trailingCancel.test(phrase)) return true
   const pieces = splitCorrection(phrase)
   if (pieces) {
     const tail = pieces[1].trim().replace(/^[，,、。.!！:：\s]+/, '')

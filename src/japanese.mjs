@@ -84,6 +84,8 @@ function keyName(text) {
     .replace(/\s*キー$/u, '')
     .replace(/コントロール|control/gu, 'ctrl')
     .replace(/シフト/gu, 'shift')
+    .replace(/コマンド/gu, 'command')
+    .replace(/オプション/gu, 'alt')
     .replace(/\s*\+\s*/g, '+')
     .trim()
   if (Object.hasOwn(keyNames, key)) return keyNames[key]
@@ -151,7 +153,8 @@ export function fromJapanese(text) {
     const literal = quoted.exec(typed[1].trim())
     if (literal) return `type 「${literal[1]}」`
     // 「検索欄に東京と入力」の入力先まで文字として打たないよう、助詞を含む文は見送る。
-    return /[をにへ「」『』“”"\r\n]/u.test(typed[1]) ? null : 'type ' + typed[1].trim()
+    // 「ちゃんと入力して」は文字の指定ではない。
+    return /[をにへ「」『』“”"\r\n]|(?:ちゃん|きちん|さっさ|もっ)$/u.test(typed[1]) ? null : 'type ' + typed[1].trim()
   }
 
   const wait = /^([\d０-９]+(?:[.．][\d０-９]+)?)\s*(ミリ秒|秒)(?:間)?(?:待つ|待って|待機(?:する|して)?)$/u.exec(s)
@@ -160,6 +163,8 @@ export function fromJapanese(text) {
   const pressed = /^([\s\S]+?)を\s*(?:押す|押して|押下(?:する|して)?)$/u.exec(s)
   const key = pressed && keyName(pressed[1])
   if (key) return `press ${key}`
+  // 送れないキーを、同じ名前のボタンとして探さない。
+  if (pressed && /^f\d{1,2}\s*(?:キー)?$/iu.test(halfWidth(pressed[1]).trim())) return null
 
   const title = /^(?:ポスターの)?タイトルを\s*(?:「([^「」\r\n]{1,90})」|([^「」をに、。\r\n]{1,90}))に(?:変更(?:する|して)?|変え(?:る|て)|する|して)$/u.exec(s)
   if (title) return `Change title to ${title[1] ?? title[2].trim()}`
@@ -202,7 +207,10 @@ const TAIL = '(?:ください|下さい|くれ|おいて|ね|よ|な|です)*'
 const SELF = '(?:(?:それ|これ|今の|いまの|作業|操作|処理|タスク|全部|すべて|依頼|指示)(?:を|は|も)?|いったん|一旦|一度|もう|やっぱり|やはり|ちょっと|少し|すぐ(?:に)?)'
 const HALT = '(?:止めて|とめて|止まって|停止(?:して)?|一時停止(?:して)?|中止(?:して)?|中断(?:して)?|ストップ(?:して)?|キャンセル(?:して)?|取り消(?:し|して)|取消(?:し|して)?|待って|まって|待った)'
 const halt = new RegExp(`(?:^|[、。,，.!！?？\\s]|${SELF})\\s*${HALT}${TAIL}$`, 'u')
-const abandon = new RegExp(`(?:やめ(?:て|る|ろ|よう|とく|ておく|ます)|(?:やっぱり|やはり|もう)(?:いい|なし)|なしで|なしに(?:する|して)|(?:し|さ|わ|か|が|た|ば|ま|ら|れ|け|え|め|て|べ)ないで|なくて(?:いい|よい|大丈夫)|(?:し|す)るな|いりません|いらない|不要|忘れて)${TAIL}$`, 'u')
+// 「定期購読をやめて」「広告メールはいらない」も普通の依頼。作業や今の操作を指すときだけ取り消しとみなす。
+const OWN = `(?:${SELF}|(?:クリック|タップ|スクロール|ドラッグ|入力|送信|検索|録音)(?:を|は)?|の(?:を|は))`
+const abandon = new RegExp(`(?:^|[、。,，.!！?？\\s]|${OWN})\\s*(?:やめ(?:て|る|ろ|よう|とく|ておく|ます)|(?:やっぱり|やはり|もう)?なし|(?:やっぱり|やはり|もう)いい|なしで|なしに(?:する|して)|いりません|いらない|不要|忘れて)${TAIL}$`, 'u')
+const negated = new RegExp(`(?:(?:し|さ|わ|か|が|た|ば|ま|ら|れ|け|え|め|て|べ)ないで|なくて(?:いい|よい|大丈夫)|(?:し|す)るな)${TAIL}$`, 'u')
 
 const clausesOf = (text) =>
   unquoted(String(text ?? '').normalize('NFC'))
@@ -211,13 +219,34 @@ const clausesOf = (text) =>
     .filter(Boolean)
 
 export function withdrawnJapanese(text) {
-  return isJapanese(text) && clausesOf(text).some((part) => halt.test(part) || abandon.test(part))
+  return isJapanese(text) && clausesOf(text).some(vetoJapanese)
 }
 
-// 最後の一言が取り消しかどうか。「送信しないで、下書き保存して」は取り消しではない。
-export const endsWithdrawn = (text) => isJapanese(text) && vetoJapanese(clausesOf(text).at(-1) ?? '')
+export function vetoJapanese(part) {
+  return isJapanese(part) && (halt.test(part) || abandon.test(part) || negated.test(part))
+}
 
-export const vetoJapanese = (part) => isJapanese(part) && (halt.test(part) || abandon.test(part))
+// 最後の一言で、依頼そのものを取り消しているかどうか。
+// 「下書きを作って、送信はしないで」は条件なので取り消しではない。頼んだ操作を打ち消す「押して、押さないで」は取り消し。
+export function endsWithdrawn(text) {
+  if (!isJapanese(text)) return false
+  const parts = clausesOf(text)
+  const last = parts.at(-1) ?? ''
+  if (halt.test(last) || abandon.test(last)) return true
+  const found = negated.exec(last)
+  if (!found) return false
+  const said = last.slice(0, found.index + 1)
+  if (parts.length === 1 || /^(?:やっぱり?|やはり|いや|違う|ちがう)/u.test(last)) return true
+  if (/^(?:ただし?|でも|けど|だけど|なお)/u.test(last) || /[はも][^はもをにが]{0,8}$/u.test(said)) return false
+  // 打ち消した動作を前に頼んでいれば取り消し。
+  const verb = /([\p{Script=Han}\p{Script=Katakana}ー]+)\p{Script=Hiragana}*$/u.exec(said)?.[1]
+  return verb ? parts.slice(0, -1).some((part) => part.includes(verb)) : said.length <= 2
+}
+
+// 途中の「押さないで」も含めて、何かを打ち消しているかどうか。最後に付けた条件だけなら含めない。
+export function rejectsJapanese(text) {
+  return isJapanese(text) && (endsWithdrawn(text) || clausesOf(text).slice(0, -1).some(vetoJapanese))
+}
 
 export const splitJapanese = (text) => (isJapanese(text) ? text.replace(/、/g, '，') : text)
 
@@ -266,7 +295,9 @@ export function replacementTarget(text) {
 export const newTaskJapanese = /^(?:新しい|次の|別の)(?:作業|依頼|タスク|仕事)\s*[:：]\s*(.+)$/su
 export const switchJapanese =
   /^(?:(?:新しい|次の|別の)(?:作業|依頼|タスク|仕事)(?:に切り替えて)?\s*[:：、,]\s*|(?:それ|これ|今の作業)は(?:もう)?(?:いい|やめて|中止して)(?:から)?[、,。]\s*|代わりに[、,]?\s*)([\s\S]+)$/u
-export const appendJapanese = /^(?:(?:あと|それと|あわせて|合わせて|さらに|ついでに|加えて|追加で|もう(?:1|１|一)つ)[、,:：]?\s*)([\s\S]+)$/u
+// 区切りがないときは、つなぎの言葉も残す。「合わせて5000円以内」から「合わせて」を削ると意味が変わる。
+const ALSO = '(?:それと|あわせて|合わせて|さらに|ついでに|加えて|追加で|もう(?:1|１|一)つ|あと(?!で|から|[\\d０-９一二三四五六七八九十何数半]|どの|少し|ちょっと))'
+export const appendJapanese = new RegExp(`^(?:${ALSO}[、,:：\\s]\\s*([\\s\\S]+)|(${ALSO}[\\s\\S]+))$`, 'u')
 export const acknowledgeJapanese = /^(?:はい|うん|ええ|了解(?:です)?|分かった|わかった|オッケー|えっと|えーと|うーん|いいえ|いや)[。.!！…]*$/u
 export const reportedJapanese = /^(?:画面|ボタン|メッセージ|ページ|ダイアログ|ウィンドウ|モデル)(?:には?|は|が)[\s\S]*(?:と|って)(?:表示|書いて|書かれて|出て|言って|答え)[\s\S]*$/u
 
