@@ -51,6 +51,45 @@ test('light thinking is still told when to ask the person first', async () => {
   assert.deepEqual(actions, [risky])
 })
 
+// 履歴には座標しか残らない。何を入れたかをメモさせないと、電卓の途中の数字を前の計算の残りと思って消してしまう。
+test('every action carries a note, so the next turn knows what was already done', async () => {
+  const { bodies } = await run(reply({ tool_calls: [call()] }))
+  const { properties, required } = bodies[0].tools[0].function.parameters.properties.actions.items
+  assert.equal(properties.note.type, 'string')
+  // 「今した操作」だけを書かせると、次の数字を1つ飛ばすことがあった。
+  assert.match(properties.note.description, /everything entered or done so far, not only this action/)
+  assert.match(properties.note.description, /everything that remains, in order/)
+  // 英語の「next click Send」は安全確認の言葉に当たり、関係のない操作でも確認が出てしまう。
+  assert.match(properties.note.description, /same language as the request/)
+  assert.ok(required.includes('note'))
+  const noted = { ...click, note: '「1」を入力。次は「2」' }
+  const { actions } = await run(reply({ tool_calls: [call(JSON.stringify({ actions: [noted] }))] }))
+  assert.deepEqual(actions, [noted])
+})
+
+test('an unusable note never costs the action itself', async () => {
+  const send = async (note) => (await run(reply({ tool_calls: [call(JSON.stringify({ actions: [{ ...click, note }] }))] }))).actions
+  assert.deepEqual(await send('1を入力。\n次は2'), [{ ...click, note: '1を入力。 次は2' }])
+  assert.deepEqual(await send('あ'.repeat(500)), [{ ...click, note: 'あ'.repeat(200) }])
+  for (const note of ['', ' \n ', null, 7, { text: 'x' }]) assert.deepEqual(await send(note), [click])
+})
+
+// 検索の作業で30回に3回ほど、メモを操作に付けず、メモだけの項目として最後に足した。
+test('a note sent as its own item belongs to the action before it', async () => {
+  const send = async (...actions) => (await run(reply({ tool_calls: [call(JSON.stringify({ actions }))] }))).actions
+  const type = { name: 'type', text: '山田商店' }, note = '検索欄に入力済み / 残り 検索ボタン'
+  assert.deepEqual(await send(click, type, { name: 'note', note }), [click, { ...type, note }])
+  assert.deepEqual(await send({ ...click, note: '欄を選んだ' }, { name: 'note', note }), [{ ...click, note: '欄を選んだ' }])
+  assert.deepEqual(await send(click, type, { note }), [click, { ...type, note }])
+  assert.deepEqual(await send({ note }, click), [{ ...click, note }])
+  // 操作や確認の理由が混ざったもの、メモしかないものは受け取らない。
+  await assert.rejects(send(click, { name: 'note', note, x: 1, y: 2 }))
+  await assert.rejects(send(click, { name: 'note', note, review: '削除しますか？' }))
+  await assert.rejects(send(click, { note, x: 1, y: 2 }))
+  await assert.rejects(send({ name: 'note', note }))
+  await assert.rejects(send({ note }))
+})
+
 test('a sentence beside the tool call does not block the action', async () => {
   for (const finish of ['tool_calls', 'stop']) {
     const { actions } = await run(reply({ content: '倉庫からのメールを開きます。', tool_calls: [call()] }, finish))

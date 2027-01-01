@@ -68,8 +68,18 @@ export const museGlimmerRequest = Object.freeze({
                       'payment, permission or non-chat external-submission change: for example deleting, discarding a draft, ' +
                       'publishing, ordering, or granting access. Omit it for every other action.',
                   },
+                  // Earlier actions come back as coordinates only. Without a note, a half-entered
+                  // number looks like a leftover and gets cleared. A note about this action alone
+                  // still made the model skip a digit, so ask for the whole sequence.
+                  note: {
+                    type: 'string',
+                    description:
+                      'Progress memo written after this action: everything entered or done so far, not only this action, ' +
+                      'then everything that remains, in order. For example, after pressing + for 35+72: ' +
+                      '"done 35+ / remaining 7, 2, =". Always include it, in the same language as the request.',
+                  },
                 },
-                required: ['name'],
+                required: ['name', 'note'],
               },
             },
           },
@@ -98,7 +108,40 @@ export function actToolText(message) {
   const calls = message?.tool_calls
   if (!Array.isArray(calls) || calls.length !== 1) return null
   const { name, arguments: text } = calls[0]?.function ?? {}
-  return name === actTool && typeof text === 'string' ? text : null
+  return name === actTool && typeof text === 'string' ? withUsableNotes(text) : null
+}
+
+const isLooseNote = (item) =>
+  typeof item?.note === 'string' &&
+  Object.keys(item).every((key) => key === 'note' || (key === 'name' && item.name === 'note'))
+
+// A note is only a memo and the tool asks for one every time, so a note that is
+// too long or spans lines must not reject the action it came with.
+function withUsableNotes(text) {
+  let plan
+  try {
+    plan = JSON.parse(text)
+  } catch {
+    return text
+  }
+  if (!Array.isArray(plan?.actions)) return text
+  // Sometimes the memo arrives as an item of its own. Anything besides the memo stays for the parser to reject.
+  const steps = plan.actions.filter((item) => !isLooseNote(item))
+  if (steps.length && steps.length < plan.actions.length) {
+    plan.actions.forEach((item, i) => {
+      if (!isLooseNote(item)) return
+      const owner = plan.actions.slice(0, i).findLast((old) => !isLooseNote(old)) ?? steps[0]
+      if (owner && typeof owner === 'object') owner.note ??= item.note
+    })
+    plan.actions = steps
+  }
+  for (const item of plan.actions) {
+    if (!item || typeof item !== 'object' || !Object.hasOwn(item, 'note')) continue
+    const note = typeof item.note === 'string' ? item.note.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 200) : ''
+    if (note) item.note = note
+    else delete item.note
+  }
+  return JSON.stringify(plan)
 }
 
 export function usesNormalizedChatCoords(model) {
