@@ -43,7 +43,8 @@ test('shortcutCandidates avoids Windows IME and system-menu shortcuts while pres
 
   for (const os of ['darwin', 'linux']) {
     const posix = shortcutCandidates(os)
-    assert.deepEqual(posix.toggle, ['Control+Space', 'Control+Shift+Space'])
+    // macOS also switches the input source with Control+Space.
+    assert.deepEqual(posix.toggle, os === 'darwin' ? ['Control+Shift+Space', 'Control+Alt+Shift+Space'] : ['Control+Space', 'Control+Shift+Space'])
     assert.deepEqual(posix.voice, ['Alt+Space', 'Alt+Shift+Space'])
   }
 })

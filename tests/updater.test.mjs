@@ -1120,3 +1120,32 @@ test('createUpdater dispose() aborts in-flight checks and downloads, cleans part
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// Mac用は本家の署名がないと入れ替えられない。このフォークでは配布ページを案内するだけにする。
+test('the fork only points to the release page for a new macOS version', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'skydive-mac-fork-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const asked = []
+  const updater = createUpdater({
+    directory,
+    currentVersion: '0.7.1',
+    platform: 'darwin',
+    arch: 'arm64',
+    isPackaged: true,
+    execPath: '/Applications/Open Skydive.app/Contents/MacOS/Electron',
+    fetchImpl: async (url) => {
+      asked.push(String(url))
+      if (String(url).endsWith('/tag/v0.8.0')) return new Response('page')
+      if (!String(url).endsWith('/latest')) return new Response(null, { status: 404 })
+      return new Response(null, { status: 302, headers: { location: 'https://github.com/himoto-dev/open-skydive/releases/tag/v0.8.0' } })
+    },
+  })
+  t.after(() => updater.dispose?.())
+  assert.equal(updater.status().autoCheck, false)
+  const status = await updater.check()
+  assert.equal(status.error, '')
+  assert.equal(status.latestVersion, '0.8.0')
+  assert.equal(status.canDownload, false)
+  assert.match(status.releaseUrl, /\/releases\/tag\/v0\.8\.0$/)
+  assert.equal(asked.some((url) => /\.dmg/.test(url)), false)
+})

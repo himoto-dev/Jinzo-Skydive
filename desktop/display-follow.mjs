@@ -185,7 +185,8 @@ export function createOpenedWindowFollow({ getControl, getDisplays, canFollow, s
       if (opened == null || opened === last.focus) return false
       const anywhere = { crossDisplay: true }
       // Closing or minimizing a window also brings another one to the front.
-      if (!control.targetWindowBounds(last.focus, anywhere)) return false
+      // On macOS an app stays in front without a window, so ask whether it still runs.
+      if (!(control.driver.running?.(last.focus) ?? control.targetWindowBounds(last.focus, anywhere))) return false
       const rect = control.targetWindowBounds(opened, anywhere)
       const display = findDisplayForWindowRect(getDisplays(), rect, control.display)
       if (display?.id == null || String(display.id) === String(control.display?.id)) return false

@@ -123,3 +123,28 @@ test('a window on the other display does not move a new task or a task that did 
   assert.equal(pc.open.follow(first), false)
   assert.equal(pc.control.display.id, LEFT.id)
 })
+
+// Macでは、窓を1つも開いていないFinderが前面にあることが多い。そこから開いたアプリも追いかける。
+test('an app opened from one without any window is followed on macOS', (t) => {
+  const pc = desktop(t)
+  const task = {}
+  const running = new Set([EDITOR, CALCULATOR])
+  pc.control.driver.running = (id) => running.has(id)
+  pc.windows.delete(EDITOR)
+  pc.open.acted(task, EDITOR)
+  pc.windows.set(CALCULATOR, { x: 2200, y: 200, width: 320, height: 520 })
+  pc.front = CALCULATOR
+  assert.equal(pc.open.follow(task), true)
+  assert.equal(pc.control.display.id, RIGHT.id)
+})
+
+test('quitting an app on macOS does not follow the one behind it', (t) => {
+  const pc = desktop(t)
+  const task = {}
+  pc.control.driver.running = (id) => id !== EDITOR
+  pc.open.acted(task, EDITOR)
+  pc.windows.set(MAIL, { x: 2200, y: 200, width: 900, height: 700 })
+  pc.front = MAIL
+  assert.equal(pc.open.follow(task), false)
+  assert.equal(pc.control.display.id, LEFT.id)
+})

@@ -100,6 +100,32 @@ function normalizeLanguage(language) {
   return 'zh'
 }
 
+// Electron only has English labels for the macOS menu bar.
+export function appMenuTemplate(language) {
+  const name = 'Valen Skydive'
+  if (normalizeLanguage(language) !== 'ja')
+    return [{ label: name, role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]
+  const line = { type: 'separator' }
+  const item = (role, label) => ({ role, label })
+  return [
+    { label: name, submenu: [
+      item('about', `${name}について`), line,
+      item('services', 'サービス'), line,
+      item('hide', `${name}を非表示`), item('hideOthers', 'ほかを非表示'), item('unhide', 'すべてを表示'), line,
+      item('quit', `${name}を終了`),
+    ] },
+    { label: '編集', submenu: [
+      item('undo', '取り消す'), item('redo', 'やり直す'), line,
+      item('cut', 'カット'), item('copy', 'コピー'), item('paste', 'ペースト'),
+      item('pasteAndMatchStyle', 'ペーストしてスタイルを合わせる'), item('delete', '削除'), item('selectAll', 'すべてを選択'),
+    ] },
+    { label: 'ウインドウ', role: 'window', submenu: [
+      item('minimize', 'しまう'), item('zoom', '拡大／縮小'), line,
+      item('front', 'すべてを手前に移動'), item('close', '閉じる'),
+    ] },
+  ]
+}
+
 export function menuLabels(language) {
   const lang = normalizeLanguage(language)
   if (lang === 'ja') {

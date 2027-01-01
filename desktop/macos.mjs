@@ -93,6 +93,41 @@ async function pasteMac({ clipboard, ClipboardItem }, api, text, signal, check, 
   progress?.({ dispatched: total, complete: true })
 }
 
+// While Japanese input is on, the input method turns typed letters into kana.
+// Switch to the user's Latin layout and return a function that switches back.
+let inputSources
+function plainInput() {
+  try {
+    if (!inputSources) {
+      const koffi = createRequire(import.meta.url)('koffi')
+      const carbon = koffi.load('/System/Library/Frameworks/Carbon.framework/Carbon')
+      const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
+      inputSources = {
+        current: carbon.func('void *TISCopyCurrentKeyboardInputSource()'),
+        latin: carbon.func('void *TISCopyCurrentASCIICapableKeyboardInputSource()'),
+        select: carbon.func('int32_t TISSelectInputSource(void *)'),
+        equal: cf.func('bool CFEqual(void *, void *)'),
+        release: cf.func('void CFRelease(void *)'),
+      }
+    }
+    const { current, latin, select, equal, release } = inputSources
+    const before = current()
+    const plain = latin()
+    try {
+      if (before && plain && !equal(before, plain) && select(plain) === 0) {
+        return () => {
+          select(before)
+          release(before)
+        }
+      }
+    } finally {
+      if (plain) release(plain)
+    }
+    if (before) release(before)
+  } catch {}
+  return null
+}
+
 // Check the session before opening a picker or requesting accessibility access.
 // Load native symbols only on first use and read a fresh dictionary each time.
 let readLock
@@ -407,6 +442,7 @@ function macApi({ systemPreferences }) {
       }
     },
     screenLocked: macScreenLocked,
+    plainInput,
     trialWindowAt(pos, id) {
       const hit = findWindow({ pos, trial: true })
       return hit?.ownerPid === id ? hit.windowId : null
@@ -533,6 +569,8 @@ export function openMac(platform, _display, api = macApi(platform)) {
     topWindowInArea: (area) => (!closed && typeof api.topWindowInArea === 'function' ? api.topWindowInArea(area) : null),
     focusName: (id) => !closed && api.focusName?.(id),
     bundleId: (id) => (!closed && api.bundleId?.(id)) || '',
+    // Unlike Windows, an app can be in front without any window.
+    running: (id) => !closed && Boolean(api.exists(id)),
     activate(id) {
       assertScreenUnlocked(platform.powerMonitor, api.screenLocked)
       if (
@@ -553,7 +591,8 @@ export function openMac(platform, _display, api = macApi(platform)) {
       const n = api.counter()
       const typing = n !== keysCounter && !esc
       keysCounter = n
-      const wheelSeq = typeof api.wheelCounter === 'function' ? api.wheelCounter() : undefined
+      // Count only the hardware wheel. The combined counter includes our own scrolling.
+      const wheelSeq = (api.physicalWheels ?? api.wheelCounter)?.()
       return {
         ...pos,
         esc,
@@ -613,29 +652,39 @@ export function openMac(platform, _display, api = macApi(platform)) {
       const chars = Array.from(text)
       const total = chars.length
       let dispatched = 0
-      while (chars.length) {
-        signal.throwIfAborted()
-        guardFocus(target)
-        assertFocus?.()
-        const batch = chars.splice(0, 10)
-        const chunk = batch.join('')
-        const utf16 = Buffer.from(chunk, 'utf16le')
-        try {
-          api.unicode(utf16, chunk.length, true)
-        } catch (error) {
-          reportInputProgress?.({ dispatched, uncertain: true })
-          throw error
-        } finally {
+      const restoreInput = api.plainInput?.()
+      try {
+        if (restoreInput) await wait(40)
+        while (chars.length) {
+          signal.throwIfAborted()
+          guardFocus(target)
+          assertFocus?.()
+          const batch = chars.splice(0, 10)
+          const chunk = batch.join('')
+          const utf16 = Buffer.from(chunk, 'utf16le')
           try {
-            api.unicode(utf16, chunk.length, false)
+            api.unicode(utf16, chunk.length, true)
           } catch (error) {
             reportInputProgress?.({ dispatched, uncertain: true })
             throw error
+          } finally {
+            try {
+              api.unicode(utf16, chunk.length, false)
+            } catch (error) {
+              reportInputProgress?.({ dispatched, uncertain: true })
+              throw error
+            }
           }
+          dispatched += batch.length
+          reportInputProgress?.({ dispatched, complete: dispatched === total })
+          if (chars.length) await delay(18, signal)
         }
-        dispatched += batch.length
-        reportInputProgress?.({ dispatched, complete: dispatched === total })
-        if (chars.length) await delay(18, signal)
+      } finally {
+        // The app reads the posted keys later. Switch back once it has them.
+        if (restoreInput) {
+          await wait(120)
+          restoreInput()
+        }
       }
     },
     close() {

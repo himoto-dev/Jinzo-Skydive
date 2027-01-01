@@ -55,7 +55,10 @@ export function shortcutCandidates(platform = process.platform) {
     }
   }
   return {
-    toggle: ['Control+Space', 'Control+Shift+Space'],
+    // Control+Space switches the input source on macOS.
+    toggle: platform === 'darwin'
+      ? ['Control+Shift+Space', 'Control+Alt+Shift+Space']
+      : ['Control+Space', 'Control+Shift+Space'],
     voice: ['Alt+Space', 'Alt+Shift+Space'],
   }
 }

@@ -491,3 +491,47 @@ test('WeChat rechecks focus after async clipboard writes and restores without pa
   assert.deepEqual(env.events, [])
   assert.deepEqual(await clipboard.read(), [])
 })
+
+// 日本語入力がオンのままだと、送った英数字がローマ字かな変換に取り込まれる（hello → へっぉ）。
+test('macOS types with the input method out of the way and puts it back afterwards', async () => {
+  const { driver, env, api } = fixture()
+  api.plainInput = () => {
+    env.events.push(['plain'])
+    return () => env.events.push(['back'])
+  }
+  await driver.type('hello', new AbortController().signal)
+  assert.deepEqual(env.events, [
+    ['plain'],
+    ['unicode', 'hello', 5, true],
+    ['unicode', 'hello', 5, false],
+    ['back'],
+  ])
+
+  // 途中で止めても、入力の切り替えは必ず元に戻す。
+  env.events.length = 0
+  const stop = new AbortController()
+  await assert.rejects(driver.type('x'.repeat(25), stop.signal, undefined, () => stop.abort()))
+  assert.deepEqual([env.events[0], env.events.at(-1)], [['plain'], ['back']])
+
+  // すでに英数字入力なら、何も切り替えない。
+  env.events.length = 0
+  api.plainInput = () => null
+  await driver.type('ok', new AbortController().signal)
+  assert.deepEqual(env.events, [['unicode', 'ok', 2, true], ['unicode', 'ok', 2, false]])
+  driver.close()
+})
+
+test('macOS does not report its own scrolling as the user scrolling', () => {
+  const { driver, api } = fixture()
+  let all = 3
+  let hardware = 1
+  api.wheelCounter = () => all
+  api.physicalWheels = () => hardware
+  const before = driver.sample().wheelSeq
+  all++
+  assert.equal(driver.sample().wheelSeq, before)
+  all++
+  hardware++
+  assert.notEqual(driver.sample().wheelSeq, before)
+  driver.close()
+})

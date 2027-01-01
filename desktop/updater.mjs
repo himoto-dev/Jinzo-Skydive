@@ -642,8 +642,12 @@ export function createUpdater({
     } catch {}
   }
 
-  const target =
-    installTarget || detectInstallTarget({ platform, arch, isPackaged, execPath })
+  const detected = installTarget || detectInstallTarget({ platform, arch, isPackaged, execPath })
+  // Replacing the macOS app needs upstream's signature, which this fork does not have.
+  // Only tell the user about a new version and link to its page.
+  const target = platform === 'darwin' && !installTarget && !customBase
+    ? { ...detected, assetKey: null, canInstallInPlace: false }
+    : detected
   const prefsFile = join(directory, 'updater.json')
   const pendingUpgradeFile = join(directory, 'pending-upgrade.json')
   const updatesDir = join(directory, 'updates')

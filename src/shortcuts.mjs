@@ -296,7 +296,8 @@ export function defaultShortcuts(platform = 'darwin') {
     }
   }
   return {
-    toggle: 'Control+Space',
+    // Control+Space switches the input source on macOS.
+    toggle: platform === 'darwin' ? 'Control+Shift+Space' : 'Control+Space',
     globalPtt: 'CommandOrControl+Shift+Space',
   }
 }
