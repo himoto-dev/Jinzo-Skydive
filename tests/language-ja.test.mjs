@@ -144,6 +144,27 @@ test('操作の名前と、組み立てて出す文に中国語を残さない',
   for (const [source, translation] of Object.entries(jaMessages)) assert.doesNotMatch(translation, simplified, source)
 })
 
+test('一時停止などの文に埋め込んだ操作の名前も日本語になる', async () => {
+  const source = readFileSync(new URL('../src/task-progress.mjs', import.meta.url), 'utf8')
+  const copies = [...source.matchAll(/`([^`]*\$\{describe\(a\)\}[^`]*)`/g)].map((m) => m[1]).filter((copy) => /[\u4e00-\u9fff]/.test(copy))
+  assert.equal(copies.length, 4)
+  const actions = [
+    { name: 'click', x: 450, y: 697 },
+    { name: 'doubleClick', x: 10, y: 20 },
+    { name: 'type', text: '38' },
+    { name: 'key', key: 'enter' },
+    { name: 'scroll', x: 5, y: 5, dx: 0, dy: 300 },
+  ]
+  await withLanguage({ search: '?lang=ja' }, ({ t }) => {
+    for (const copy of copies) for (const action of actions) {
+      const message = t(copy.replace('${describe(a)}', describe(action)))
+      assert.ok(message.includes(t(describe(action))), message)
+      assert.doesNotMatch(message, simplified, message)
+      assert.doesNotMatch(message, /[点按]/, message)
+    }
+  })
+})
+
 test('訳がない文は英語で出し、中国語は出さない', async () => {
   await withLanguage({ search: '?lang=ja' }, ({ t, pick }) => {
     assert.equal(pick('Not translated yet', '尚未翻译', 'Sin traducir'), 'Not translated yet')
