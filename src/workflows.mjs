@@ -2,6 +2,7 @@
 // redaction/schema validation, trigger parsing, and semantic control matching.
 import { action, keys, pointInRawRect, rectIntersectsRawRect } from './actions.mjs'
 import { withdrawn } from './local.mjs'
+import { fromJapaneseWorkflow } from './japanese.mjs'
 import { isLegacySensitiveLabel, isSensitiveLabel, isSensitiveRole, looksLikeSecretText } from './safety-floor.mjs'
 
 export const WORKFLOW_SCHEMA_VERSION = 1
@@ -901,7 +902,7 @@ export function parseWorkflowTrigger(text) {
   const raw = text.trim()
   if (!raw || raw.length > 400 || SINGLE_LINE_CTRL_RE.test(raw)) return null
   if (withdrawn(raw)) return null
-  const stripped = raw
+  const stripped = (fromJapaneseWorkflow(raw) ?? raw)
     .replace(/^(?:(?:could|can|would)\s+you\s+(?:please\s+)?|please\s+)/i, '')
     .replace(/^(?:能不能|可以|能否)?(?:请|麻烦你?)?(?:帮我)?\s*/, '')
     .replace(/[。.!！?？]+$/, '')

@@ -1,3 +1,8 @@
+:root:lang(ja) {
+  --label-font:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Hiragino Sans',
+    'Noto Sans JP', 'Yu Gothic UI', Meiryo, 'Noto Sans CJK JP', sans-serif;
+}
 #ink,
 .annotation,
 .annotation svg {
@@ -19,8 +24,7 @@
   color: white;
   box-shadow: 0 2px 8px #071b4238;
   font:
-    600 14px/1.45 system-ui,
-    sans-serif;
+    600 14px/1.45 var(--label-font, system-ui, sans-serif);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -34,7 +38,7 @@
   border-style: solid;
   background: #0c0c0ef2 !important;
   color: #f2f2f4 !important;
-  font: 600 18px/1.35 system-ui, sans-serif;
+  font: 600 18px/1.35 var(--label-font, system-ui, sans-serif);
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;

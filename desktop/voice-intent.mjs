@@ -1,4 +1,5 @@
 import * as local from '../src/local.mjs'
+import { controlJapanese, discardsRecording, endsWithdrawn, fromJapanese, unfinishedJapanese, withdrawnJapanese } from '../src/japanese.mjs'
 
 export function cancelled(text) {
   return (
@@ -11,6 +12,8 @@ export function cancelled(text) {
 // Only whole control utterances bypass classification. "Cancel saving" can
 // change one step of an existing task, and "click Stop" can name a button.
 export function localControl(text) {
+  const japanese = controlJapanese(text)
+  if (japanese === 'pause' || japanese === 'stop') return japanese
   const command = text.normalize('NFC').trim().replace(/\s+/g, ' ').replace(/[。.!！।॥]+$/u, '').trim()
     .replace(/,? please$/i, '')
   if (/^(?:请?(?:暂停|先暂停|先等一下|停一下|等一下|等等|先停|先别|别动|(?:先别|不要|别)(?:点击?|滚动?|发送))|(?:please )?(?:pause|wait|hold on|(?:do not|don[’']t) (?:click|send|type|scroll)(?: it| that)?)|অপেক্ষা করুন|রুকুন|रुकिए|थोड़ा रुकें)$/iu.test(command))
@@ -26,6 +29,7 @@ export function recordingIntent(text) {
   if (control) return control
   const phrase = text.trim().replace(/\s+/g, ' ').replace(/[。.!！]+$/u, '').trim()
   if (
+    discardsRecording(phrase) ||
     /^(?:算了|请?(?:撤销|撤回|取消)(?:这段|本次)?录音|never ?mind|(?:please )?(?:cancel|discard) (?:this |the |my )?recording)$/i.test(phrase) ||
     /^(?:please )?click (?:on )?(?:the )?(?:stop|cancel|pause)(?: button)?$/i.test(phrase)
   ) return 'discard'
@@ -48,6 +52,7 @@ export function unfinished(text) {
   const phrase = text.trim().replace(/[。.!！]$/, '')
   return (
     /(?:[，,、…]|\.{3})$/.test(text) ||
+    unfinishedJapanese(text) ||
     phrase.search(/(?:\bactually|\bcorrection|不对)$/i) > 0 ||
     /(?:帮我把|请把|导出为|保存为|然后再?|随后|接着|并且)$/.test(phrase) ||
     /^(?:(?:请|请帮我|帮我)?(?:点击|点一下|圈出|指出|把|打开)|please|(?:please )?(?:click|circle|mark)|por favor|(?:por favor )?(?:haz|hac[eé]|clic|click|pincha|pulsa|puls[aá]|aprieta|apret[aá]|toca|toc[aá]|marca|marc[aá]|encierra|encierr[aá]|abre|abr[ií]))$/i.test(
@@ -62,24 +67,25 @@ export function unfinished(text) {
 // cannot silently become a speculative command.
 const canvas = new Map(
   [
-    ['star', ['收藏', '星标', 'favorite', 'favourite', 'star', 'favorito', 'favoritos', 'estrella']],
-    ['dusk', ['日落', 'sunset', 'dusk', 'atardecer', 'ocaso']],
-    ['sea', ['海蓝', 'sky', 'sea', 'cielo', 'océano', 'oceano', 'mar']],
-    ['forest', ['松林', '森林', 'forest', 'bosque']],
-    ['title', ['标题', '海报标题', 'title', 'poster title', 'título', 'titulo', 'título del póster', 'titulo del poster']],
-    ['reset', ['还原', 'reset', 'restablecer', 'reiniciar']],
+    ['star', ['お気に入り', '收藏', '星标', 'favorite', 'favourite', 'star', 'favorito', 'favoritos', 'estrella']],
+    ['dusk', ['夕焼け', '夕日', '日落', 'sunset', 'dusk', 'atardecer', 'ocaso']],
+    ['sea', ['海', '海蓝', 'sky', 'sea', 'cielo', 'océano', 'oceano', 'mar']],
+    ['forest', ['森', '松林', '森林', 'forest', 'bosque']],
+    ['title', ['タイトル', '标题', '海报标题', 'title', 'poster title', 'título', 'titulo', 'título del póster', 'titulo del poster']],
+    ['reset', ['リセット', '还原', 'reset', 'restablecer', 'reiniciar']],
   ].flatMap(([target, names]) => names.map((name) => [name, target])),
 )
 const themes = new Set(['dusk', 'sea', 'forest'])
 const iconLabel =
   /^(?:(?:放大镜|齿轮|搜索|日历|设置|主页|菜单|筛选|帮助)(?:图标)?|(?:magnifying glass|gear|calendar|home|menu|settings|search|filter|help) icon|[ií]cono de (?:lupa|engranaje|calendario|inicio|men[uú]|configuraci[oó]n|ajustes|b[uú]squeda|filtro|ayuda))$/i
 const commonLabel =
-  /^(?:保存(?:笔记|日程)?|上午场|下午场|晚场|晚上场|save(?: note| agenda)?|(?:morning|afternoon|evening) slot|帮助|详情|菜单|预览|设置|上一页|下一页|搜索|查找|筛选|排序|视图|首页|返回|刷新|日历|收件箱|help|details|menu|preview|settings|previous page|next page|search|find|filter|sort|view|home|back|refresh|calendar|inbox|ayuda|detalles|men[uú]|vista previa|configuraci[oó]n|ajustes|p[aá]gina anterior|p[aá]gina siguiente|buscar|filtro|filtrar|ordenar|ver|vista|inicio|atr[aá]s|volver|actualizar|recargar|calendario|bandeja de entrada|guardar(?: nota| agenda)?)$/i
+  /^(?:保存(?:笔记|日程)?|上午场|下午场|晚场|晚上场|ヘルプ|詳細|メニュー|プレビュー|設定|前のページ|次のページ|検索|絞り込み|並べ替え|表示|ホーム|戻る|更新|カレンダー|受信トレイ|save(?: note| agenda)?|(?:morning|afternoon|evening) slot|帮助|详情|菜单|预览|设置|上一页|下一页|搜索|查找|筛选|排序|视图|首页|返回|刷新|日历|收件箱|help|details|menu|preview|settings|previous page|next page|search|find|filter|sort|view|home|back|refresh|calendar|inbox|ayuda|detalles|men[uú]|vista previa|configuraci[oó]n|ajustes|p[aá]gina anterior|p[aá]gina siguiente|buscar|filtro|filtrar|ordenar|ver|vista|inicio|atr[aá]s|volver|actualizar|recargar|calendario|bandeja de entrada|guardar(?: nota| agenda)?)$/i
 
 const point =
   /^(点击|单击|点一下|圈出|指出|标注|标出|click (?:on )?|circle |mark |highlight |point to |(?:haz|hacé|hace|da|dá) (?:un )?clic en |clic en |pincha(?:r)? (?:en )?|pulsa(?:r)? |pulsá |aprieta |apretá |toca(?:r)? |tocá |encierra |encerrá |rodea |rodeá |marca |marcá |resalta |resaltá |señala |señalá )(.+)$/i
 const themeZh =
   /^(?:(?:把|将)?(?:海报|(?:海报的?)?(?:主题|配色|颜色|底色|背景色?)))?(?:切换到|切换成|切换为|换成|改为|改成|设置为|设为|选用|选择|选中|用) *(.+?)(?:主题|配色)?$/
+const themeJa = /^(?:(?:ポスターの)?(?:配色|色|テーマ|背景)を)\s*(.+?)(?:の(?:配色|色|テーマ))?に(?:変更(?:する|して)?|変え(?:る|て)|切り替え(?:る|て)|する|して)(?:ください)?$/u
 const themeEn =
   /^(?:use|choose|select|switch to|(?:set|switch|change) (?:the )?(?:poster )?(?:theme|background|color) to) (?:the )?(.+?)(?: theme)?$/i
 const themeEs =
@@ -100,6 +106,10 @@ const sensitiveEn =
 const sensitiveEs =
   /(?:^|[^\p{L}])(?:clave|contrase[nñ]a|pin|otp|c[oó]digo|token|secreto|privado|cuenta|tarjeta|banco|direcci[oó]n|tel[eé]fono|celular|m[oó]vil|correo|email|iniciar sesi[oó]n|acceder|autorizar|aprobar|permitir|aceptar|confirmar|enviar|envi[aá]|mandar|mand[aá]|reenviar|publicar|compartir|subir|descargar|borrar|borr[aá]|eliminar|elimin[aá]|quitar|limpiar|restablecer|reiniciar|salir|cerrar|cerr[aá]|cierra|instalar|ejecutar|pagar|pag[aá]|transferir|comprar|compr[aá]|suscribir|retirar)(?=$|[^\p{L}])/iu
 
+// 日本語は語の切れ目がないので、部分一致で見送る。
+const clauseJa = /ない|やめ|待っ|止め|停止|中止|取り消|キャンセル|もし|たら|れば|なら|場合|とき|まで|から|または|それとも|だけ|以外|違う|間違|やっぱり|クリック|押し|入力|ドラッグ|スクロール|[をがはへでてともや]$/u
+const sensitiveJa = /パスワード|暗証|認証|秘密|機密|個人情報|アカウント|口座|カード|電話|メール|住所|ログイン|ログアウト|サイン|許可|同意|承認|確認|確定|申請|申し込|送信|送る|送金|転送|投稿|公開|共有|発行|登録|解除|退会|解約|アップロード|ダウンロード|削除|消去|消す|空にする|初期化|リセット|終了|閉じる|インストール|実行|支払|決済|購入|注文|振込|予約|購読|出金/u
+
 function localOnly(label) {
   if (!/^[\p{L}]+(?:[ -](?:[\p{L}]+|\d{1,2})){0,3}$/iu.test(label)) return false
   if (label.length < 2 || label.length > 36) return false
@@ -111,6 +121,7 @@ function localOnly(label) {
     return false
   if (/\b(?:a|an|the|on|at|to|for|of|is|this|that|el|la|los|las|un|una|en|de|del|al|para|por|con)$/i.test(label)) return false
   const compact = label.replace(/[ -]/g, '')
+  if (clauseJa.test(compact) || sensitiveJa.test(compact)) return false
   if (local.withdrawn(label) || clauseZh.test(compact) || sensitiveZh.test(compact)) return false
   if (/password|passwd|passcode|token|apikey|secret|login|signin|checkout|payment|contrase[nñ]a|pago|tarjeta/i.test(compact))
     return false
@@ -136,7 +147,8 @@ function parseCommand(text, allowLocalLabel) {
   // Compare the entire utterance, not an alias, a prefix, or a phonetic guess.
   // Even two phrases addressing the same control may express different intent.
   const key = phrase.toLowerCase()
-  const command = phrase.replace(/^(?:请 *(?:帮我 *)?|帮我 *|please |por favor,? |puedes |pod[eé]s |podr[ií]as )/i, '')
+  if (withdrawnJapanese(phrase)) return null
+  const command = (fromJapanese(phrase) ?? phrase).replace(/^(?:请 *(?:帮我 *)?|帮我 *|please |por favor,? |puedes |pod[eé]s |podr[ií]as )/i, '')
   const direct = point.exec(command)
   if (direct) {
     const gesture = /^(?:点击|单击|点一下|click |(?:haz|hacé|hace|da|dá) (?:un )?clic |clic |pincha|pulsa|pulsá|aprieta|apretá|toca|tocá)/i.test(direct[1]) ? 'click' : 'mark'
@@ -153,7 +165,7 @@ function parseCommand(text, allowLocalLabel) {
     return null
   }
 
-  const change = themeZh.exec(command) ?? themeEn.exec(command) ?? themeEs.exec(command)
+  const change = themeZh.exec(command) ?? themeJa.exec(command) ?? themeEn.exec(command) ?? themeEs.exec(command)
   if (!change) return null
   const label = unquote(change[1])
   const target = canvas.get(label.toLowerCase())
@@ -229,14 +241,14 @@ const repairUnsafe =
 const repairNextVerb =
   /^(?:请|帮我|点击|单击|点一下|圈出|标注|向[上下]|往[上下]|选中|选择|切换|打开|输入|查找|查看|把|再|(?:please|click|circle|mark|scroll|select|switch|open|type|find|show|choose)\b)/i
 const explicitCorrectionMarker =
-  /(?:\bactually\b|\bcorrection\b|\bi mean(?:t)?\b|\bmake that\b|\bchange (?:that|it) to\b|(?:不对|说错了|讲错了)\s*[，,。.!！]?\s*(?:改成|改为|换成|换为)|(?:不对|说错了|讲错了)(?=[，,。.!！\s]|$|(?:请|帮我|点击|单击|点一下|圈出|标注|向[上下]|往[上下]|选中|选择|切换|打开|输入|查找|查看|把|再))|我是说)/iu
+  /(?:\bactually\b|\bcorrection\b|\bi mean(?:t)?\b|\bmake that\b|\bchange (?:that|it) to\b|(?:不对|说错了|讲错了)\s*[，,。.!！]?\s*(?:改成|改为|换成|换为)|(?:不对|说错了|讲错了)(?=[，,。.!！\s]|$|(?:请|帮我|点击|单击|点一下|圈出|标注|向[上下]|往[上下]|选中|选择|切换|打开|输入|查找|查看|把|再))|我是说|(?<=[、。，,\s])(?:いや[、，,\s]*)?(?:違う|違います|ちがう|間違えた|まちがえた|訂正)(?=[、。，,\s]|$)|じゃなくて|ではなくて)/iu
 const bareCorrectionMarker = /(?:改成|改为|换成|换为)/iu
 const repairReservation =
   /(?:没说|不要|不要了|不用了|不是|等我|先等|先不|还没|除非|假如|只要|等到|先停|再说|别|撤销|等会|不对|不想|当我|以后再|算了|没事了|忘了吧?)|\b(?:no|nope|only|when|once|after|provided|otherwise|but|pause|undo|hold on|never ?mind|forget it|scratch that|drop it|abort|(?:did|do|does|should|could|would|ca|wo)n['’]?t)\b/iu
 const trailingCancel =
   /(?:^|[，,。.!！?？\s])(?:还是算了|算了吧?|不用了|不要了|没事了|当我没说|忘了吧?|不点了|不改了|别做了|不执行了|取消吧?|先取消|取消(?:这个|操作|任务)|停吧?|cancel(?: that| it)?|never ?mind|forget it|scratch that|drop it|abort|stop(?: it| that)?|do(?: not|n['’]?t) do (?:that|it)|no thanks)[。.!！?？\s]*$/iu
 const declinedRepairTail =
-  /^(?:no|nope|no thanks|not now|not yet|算了|算了吧|还是算了|不用了|不要了|没事了|忘了吧?|取消|停|停下|停止|先别|别点|别做了)[。.!！?？\s]*$/iu
+  /^(?:no|nope|no thanks|not now|not yet|算了|算了吧|还是算了|不用了|不要了|没事了|忘了吧?|取消|停|停下|停止|先别|别点|别做了|いい|もういい|なし|いらない|やめて|やめる|やめとく|キャンセル|大丈夫)[。.!！?？\s]*$/iu
 const repairConsequential =
   /\b(?:yes|ok|accept|agree|continue|discard|destroy|empty|trash|erase|overwrite|replace|save|apply|grant|enable|disable|start|run|uninstall|disconnect|exit|purchase|order|cancel|proceed|allow|deny|reject|block|sign|archive)\b|同意|确认|继续|丢弃|放弃|销毁|清空|回收站|覆盖|替换|保存|应用更改|允许|拒绝|授权|启用|禁用|取消|执行|归档|购买|退出/iu
 
@@ -257,22 +269,23 @@ export function isCancelUtterance(text) {
   const phrase = text.normalize('NFC').trim()
   if (!phrase) return false
   if (cancelled(phrase) || trailingCancel.test(phrase)) return true
+  if (endsWithdrawn(phrase)) return true
   const pieces = splitCorrection(phrase)
   if (pieces) {
-    const tail = pieces[1].trim().replace(/^[，,。.!！:：\s]+/, '')
+    const tail = pieces[1].trim().replace(/^[，,、。.!！:：\s]+/, '')
     if (tail && declinedRepairTail.test(tail)) return true
   }
   return false
 }
 
 export function vetoSpeech(text) {
-  return repairUnsafe.test(text) || bareCorrectionMarker.test(text) || repairReservation.test(text) || isCancelUtterance(text)
+  return withdrawnJapanese(text) || repairUnsafe.test(text) || bareCorrectionMarker.test(text) || repairReservation.test(text) || isCancelUtterance(text)
 }
 
 function voiceUnit(text) {
   const goal = stripEndPunct(text)
   if (!goal || vetoSpeech(goal)) return null
-  const wheel = /^(?:(?:please )?scroll (up|down)|(?:请)?(?:向|往)(上|下)(?:滚动|滚|翻)(?:一页|一点)?)$/i.exec(goal)
+  const wheel = /^(?:(?:please )?scroll (up|down)|(?:请)?(?:向|往)(上|下)(?:滚动|滚|翻)(?:一页|一点)?)$/i.exec(fromJapanese(goal) ?? goal)
   if (wheel) {
     return {
       goal,
@@ -301,9 +314,12 @@ export function amendSpeech(text) {
   if (typeof text !== 'string' || text.length > 480 || isCancelUtterance(text)) return { text }
   const pieces = splitCorrection(text)
   if (!pieces) return { text }
-  const base = pieces[0].trim().replace(/(?:\.{3}|[，,。.!！…])$/, '').trim()
-  const suffix = pieces[1].trim().replace(/^[，,。.!！]\s*/, '').replace(/\s+instead[.!]?$/i, '')
+  const base = pieces[0].trim().replace(/(?:\.{3}|[，,、。.!！…])$/, '').trim()
+  const suffix = pieces[1].trim().replace(/^[，,、。.!！]\s*/, '').replace(/\s+instead[.!]?$/i, '')
   const parts = base.split(repairBoundary)
+  // 「保存じゃなくて設定をクリック」は、動詞が後ろにしかないので後半だけを使う。
+  const contrast = /(?:じゃなくて|ではなくて)/u.test(text) && parts.length === 1 && repairUnit(suffix)
+  if (contrast && /^[\p{L}\p{N} ー]{1,36}$/u.test(base) && !fromJapanese(base)) return { text: contrast.goal, revised: true }
   const previous = repairUnit(parts.at(-1))
   if (!previous || parts.length > 8 || repairUnsafe.test(base) || parts.slice(0, -1).some((p) => !voiceUnit(p))) {
     return { text }
@@ -326,7 +342,7 @@ export function awaitingReplacement(text) {
   const phrase = stripEndPunct(text)
   const pieces = splitCorrection(phrase)
   if (!pieces) return false
-  const tail = pieces[1].trim().replace(/^[，,。.!！]\s*/, '').replace(/\s+instead[.!]?$/i, '')
+  const tail = pieces[1].trim().replace(/^[，,、。.!！]\s*/, '').replace(/\s+instead[.!]?$/i, '')
   if (isCancelUtterance(phrase) || vetoSpeech(tail) || (tail && !unfinished(tail))) return false
   return !!amendSpeech(phrase).pending
 }

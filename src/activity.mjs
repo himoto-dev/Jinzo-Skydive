@@ -35,50 +35,50 @@ const VALID_OUTCOMES = new Set([
 ])
 
 const SAFE_PAUSE_REASONS = {
-  takeover: { zh: '已由你接管', en: 'Taken over by you', es: 'Control retomado', pt: 'Você assumiu o controle' },
-  budget: { zh: '已达任务预算上限', en: 'Task budget limit reached', es: 'Límite de presupuesto alcanzado', pt: 'Limite de orçamento da tarefa atingido' },
-  checkpoint: { zh: '已到达进度检查点', en: 'Progress checkpoint reached', es: 'Punto de control alcanzado', pt: 'Ponto de verificação atingido' },
-  review: { zh: '审批已撤销，等待确认', en: 'Approval cancelled, waiting for review', es: 'Aprobación cancelada', pt: 'Aprovação cancelada, aguardando revisão' },
-  interrupted: { zh: '输入中途被打断，结果未核实', en: 'Input interrupted, outcome unverified', es: 'Entrada interrumpida sin verificar', pt: 'Entrada interrompida, resultado não verificado' },
-  focus: { zh: '目标窗口焦点已变化', en: 'Target window focus changed', es: 'Cambió el foco de la ventana', pt: 'O foco da janela de destino mudou' },
-  disambiguation: { zh: '存在多个候选目标，等待选择', en: 'Multiple targets found, choose one', es: 'Varios objetivos encontrados', pt: 'Vários alvos encontrados, escolha um' },
-  voice: { zh: '语音打断，等待确认指令', en: 'Voice interrupted, awaiting confirmation', es: 'Interrumpido por voz', pt: 'Interrompido por voz, aguardando confirmação' },
-  lock: { zh: '屏幕状态变化，已暂停', en: 'Screen state changed, paused', es: 'Pantalla bloqueada, en pausa', pt: 'O estado da tela mudou, pausado' },
-  'retry-exhausted': { zh: '模型多次重试失败，已暂停', en: 'Model retries exhausted, paused', es: 'Reintentos agotados, en pausa', pt: 'As tentativas do modelo se esgotaram, pausado' },
-  paused: { zh: '任务已暂停', en: 'Task paused', es: 'Tarea en pausa', pt: 'Tarefa pausada' },
+  takeover: { zh: '已由你接管', en: 'Taken over by you', es: 'Control retomado', pt: 'Você assumiu o controle', ja: 'あなたが操作を引き継ぎました' },
+  budget: { zh: '已达任务预算上限', en: 'Task budget limit reached', es: 'Límite de presupuesto alcanzado', pt: 'Limite de orçamento da tarefa atingido', ja: '作業の上限に達しました' },
+  checkpoint: { zh: '已到达进度检查点', en: 'Progress checkpoint reached', es: 'Punto de control alcanzado', pt: 'Ponto de verificação atingido', ja: '途中の確認地点に着きました' },
+  review: { zh: '审批已撤销，等待确认', en: 'Approval cancelled, waiting for review', es: 'Aprobación cancelada', pt: 'Aprovação cancelada, aguardando revisão', ja: '承認を取り消しました。確認を待っています' },
+  interrupted: { zh: '输入中途被打断，结果未核实', en: 'Input interrupted, outcome unverified', es: 'Entrada interrumpida sin verificar', pt: 'Entrada interrompida, resultado não verificado', ja: '入力が途中で止まり、結果は未確認です' },
+  focus: { zh: '目标窗口焦点已变化', en: 'Target window focus changed', es: 'Cambió el foco de la ventana', pt: 'O foco da janela de destino mudou', ja: '操作先のウィンドウが切り替わりました' },
+  disambiguation: { zh: '存在多个候选目标，等待选择', en: 'Multiple targets found, choose one', es: 'Varios objetivos encontrados', pt: 'Vários alvos encontrados, escolha um', ja: '候補が複数あります。選んでください' },
+  voice: { zh: '语音打断，等待确认指令', en: 'Voice interrupted, awaiting confirmation', es: 'Interrumpido por voz', pt: 'Interrompido por voz, aguardando confirmação', ja: '音声で中断しました。指示の確認を待っています' },
+  lock: { zh: '屏幕状态变化，已暂停', en: 'Screen state changed, paused', es: 'Pantalla bloqueada, en pausa', pt: 'O estado da tela mudou, pausado', ja: '画面の状態が変わったため、一時停止しました' },
+  'retry-exhausted': { zh: '模型多次重试失败，已暂停', en: 'Model retries exhausted, paused', es: 'Reintentos agotados, en pausa', pt: 'As tentativas do modelo se esgotaram, pausado', ja: 'モデルが続けて応答に失敗したため、一時停止しました' },
+  paused: { zh: '任务已暂停', en: 'Task paused', es: 'Tarea en pausa', pt: 'Tarefa pausada', ja: '作業を一時停止しています' },
 }
 
 const SAFE_NEXT_STEPS = {
-  'check-or-resume': { zh: '请先核对目标窗口，再选择继续或停止', en: 'Check the target window, then resume or stop', es: 'Verifica la ventana y continúa o detén', pt: 'Confira a janela de destino e depois retome ou pare' },
-  'resume-or-stop': { zh: '准备好后可继续执行、修改或停止', en: 'Resume, revise, or stop when ready', es: 'Continúa, modifica o detén cuando quieras', pt: 'Retome, corrija ou pare quando quiser' },
-  'adjust-budget': { zh: '请输入 /budget 调整预算后继续', en: 'Adjust /budget to continue', es: 'Ajusta /budget para continuar', pt: 'Ajuste o /budget para continuar' },
-  'choose-target': { zh: '请选择目标控件后继续', en: 'Choose a target control to continue', es: 'Elige un control objetivo para continuar', pt: 'Escolha um controle de destino para continuar' },
-  'confirm-review': { zh: '等待你确认或取消下一步操作', en: 'Waiting for you to approve or cancel', es: 'Esperando tu confirmación', pt: 'Aguardando você aprovar ou cancelar' },
-  'reobserve': { zh: '继续后将重新观察当前画面', en: 'Will re-observe the screen on resume', es: 'Volverá a observar al continuar', pt: 'A tela será observada de novo ao retomar' },
+  'check-or-resume': { zh: '请先核对目标窗口，再选择继续或停止', en: 'Check the target window, then resume or stop', es: 'Verifica la ventana y continúa o detén', pt: 'Confira a janela de destino e depois retome ou pare', ja: '操作先のウィンドウを確かめてから、再開か停止を選んでください' },
+  'resume-or-stop': { zh: '准备好后可继续执行、修改或停止', en: 'Resume, revise, or stop when ready', es: 'Continúa, modifica o detén cuando quieras', pt: 'Retome, corrija ou pare quando quiser', ja: '準備ができたら、再開・修正・停止を選んでください' },
+  'adjust-budget': { zh: '请输入 /budget 调整预算后继续', en: 'Adjust /budget to continue', es: 'Ajusta /budget para continuar', pt: 'Ajuste o /budget para continuar', ja: '/budget で上限を変えると続けられます' },
+  'choose-target': { zh: '请选择目标控件后继续', en: 'Choose a target control to continue', es: 'Elige un control objetivo para continuar', pt: 'Escolha um controle de destino para continuar', ja: '操作する項目を選ぶと続けられます' },
+  'confirm-review': { zh: '等待你确认或取消下一步操作', en: 'Waiting for you to approve or cancel', es: 'Esperando tu confirmación', pt: 'Aguardando você aprovar ou cancelar', ja: '承認か取り消しを待っています' },
+  'reobserve': { zh: '继续后将重新观察当前画面', en: 'Will re-observe the screen on resume', es: 'Volverá a observar al continuar', pt: 'A tela será observada de novo ao retomar', ja: '再開すると、画面を確認し直します' },
 }
 
 const ACTION_LABELS = {
-  click: { zh: '点击', en: 'click', es: 'clic', pt: 'clique' },
-  doubleClick: { zh: '双击', en: 'double click', es: 'doble clic', pt: 'clique duplo' },
-  rightClick: { zh: '右击', en: 'right click', es: 'clic derecho', pt: 'clique direito' },
-  drag: { zh: '拖动', en: 'drag', es: 'arrastrar', pt: 'arraste' },
-  key: { zh: '按键', en: 'key press', es: 'tecla', pt: 'tecla' },
-  type: { zh: '输入文字', en: 'typing', es: 'escribir', pt: 'digitação' },
-  move: { zh: '移动指针', en: 'pointer move', es: 'mover puntero', pt: 'movimento do ponteiro' },
-  mark: { zh: '标注', en: 'annotation', es: 'anotar', pt: 'anotação' },
-  clear: { zh: '清除标注', en: 'clear annotations', es: 'borrar anotaciones', pt: 'limpeza das anotações' },
-  draw: { zh: '绘制', en: 'drawing', es: 'dibujar', pt: 'desenho' },
-  arrow: { zh: '画箭头', en: 'arrow', es: 'flecha', pt: 'seta' },
-  wait: { zh: '等待', en: 'wait', es: 'esperar', pt: 'espera' },
-  scroll: { zh: '滚动', en: 'scroll', es: 'desplazar', pt: 'rolagem' },
-  locate: { zh: '定位目标', en: 'locate target', es: 'ubicar objetivo', pt: 'localização do alvo' },
-  send: { zh: '发送消息', en: 'send message', es: 'enviar mensaje', pt: 'envio da mensagem' },
-  movePanel: { zh: '移动面板', en: 'move panel', es: 'mover panel', pt: 'movimento do painel' },
-  'background-browser': { zh: '后台检索', en: 'background search', es: 'búsqueda en segundo plano', pt: 'busca em segundo plano' },
-  observe: { zh: '观察屏幕', en: 'observe screen', es: 'observar pantalla', pt: 'observação da tela' },
-  review: { zh: '确认操作', en: 'review action', es: 'revisar acción', pt: 'revisão da ação' },
-  retry: { zh: '重试模型调用', en: 'retry model call', es: 'reintentar modelo', pt: 'nova chamada ao modelo' },
-  other: { zh: '执行步骤', en: 'step', es: 'paso', pt: 'etapa' },
+  click: { zh: '点击', en: 'click', es: 'clic', pt: 'clique', ja: 'クリック' },
+  doubleClick: { zh: '双击', en: 'double click', es: 'doble clic', pt: 'clique duplo', ja: 'ダブルクリック' },
+  rightClick: { zh: '右击', en: 'right click', es: 'clic derecho', pt: 'clique direito', ja: '右クリック' },
+  drag: { zh: '拖动', en: 'drag', es: 'arrastrar', pt: 'arraste', ja: 'ドラッグ' },
+  key: { zh: '按键', en: 'key press', es: 'tecla', pt: 'tecla', ja: 'キー操作' },
+  type: { zh: '输入文字', en: 'typing', es: 'escribir', pt: 'digitação', ja: '文字入力' },
+  move: { zh: '移动指针', en: 'pointer move', es: 'mover puntero', pt: 'movimento do ponteiro', ja: 'ポインターの移動' },
+  mark: { zh: '标注', en: 'annotation', es: 'anotar', pt: 'anotação', ja: '印付け' },
+  clear: { zh: '清除标注', en: 'clear annotations', es: 'borrar anotaciones', pt: 'limpeza das anotações', ja: '印の消去' },
+  draw: { zh: '绘制', en: 'drawing', es: 'dibujar', pt: 'desenho', ja: '描画' },
+  arrow: { zh: '画箭头', en: 'arrow', es: 'flecha', pt: 'seta', ja: '矢印の描画' },
+  wait: { zh: '等待', en: 'wait', es: 'esperar', pt: 'espera', ja: '待機' },
+  scroll: { zh: '滚动', en: 'scroll', es: 'desplazar', pt: 'rolagem', ja: 'スクロール' },
+  locate: { zh: '定位目标', en: 'locate target', es: 'ubicar objetivo', pt: 'localização do alvo', ja: '項目の検索' },
+  send: { zh: '发送消息', en: 'send message', es: 'enviar mensaje', pt: 'envio da mensagem', ja: 'メッセージの送信' },
+  movePanel: { zh: '移动面板', en: 'move panel', es: 'mover panel', pt: 'movimento do painel', ja: 'パネルの移動' },
+  'background-browser': { zh: '后台检索', en: 'background search', es: 'búsqueda en segundo plano', pt: 'busca em segundo plano', ja: '裏側での検索' },
+  observe: { zh: '观察屏幕', en: 'observe screen', es: 'observar pantalla', pt: 'observação da tela', ja: '画面の確認' },
+  review: { zh: '确认操作', en: 'review action', es: 'revisar acción', pt: 'revisão da ação', ja: '操作の確認' },
+  retry: { zh: '重试模型调用', en: 'retry model call', es: 'reintentar modelo', pt: 'nova chamada ao modelo', ja: 'モデルの再呼び出し' },
+  other: { zh: '执行步骤', en: 'step', es: 'paso', pt: 'etapa', ja: '操作' },
 }
 
 const PLAIN_RECEIPTS = new Set([
@@ -99,9 +99,16 @@ const PLAIN_RECEIPTS = new Set([
   'feito',
   'concluído',
   'pronto',
+  '完了',
+  '完了しました',
+  '完了です',
+  '終わりました',
+  'できました',
+  '実行しました',
+  'はい',
 ])
 
-const pickLang = (lang) => (['en', 'es', 'pt'].includes(lang) ? lang : 'zh')
+const pickLang = (lang) => (['en', 'es', 'pt', 'ja'].includes(lang) ? lang : 'zh')
 
 export function sanitizeActionKind(kind) {
   if (typeof kind !== 'string' || !kind) return 'other'
@@ -155,6 +162,7 @@ export function nextStepLabel(code, lang = 'zh') {
   if (l === 'en') return 'Next: ' + label
   if (l === 'es') return 'Siguiente: ' + label
   if (l === 'pt') return 'Próxima etapa: ' + label
+  if (l === 'ja') return '次の操作：' + label
   return '下一步：' + label
 }
 
@@ -171,15 +179,17 @@ export function actionBeat(phase, kind, { retrying = false, retryAttempt = 0, la
       if (l === 'en') return `Retrying model call (attempt ${attempt})…`
       if (l === 'es') return `Reintentando llamada al modelo (intento ${attempt})…`
       if (l === 'pt') return `Chamando o modelo de novo (tentativa ${attempt})…`
+      if (l === 'ja') return `モデルを呼び出し直しています（${attempt}回目）…`
       return `正在重试模型调用（第 ${attempt} 次）…`
     }
-    return l === 'en' ? 'Observing & planning…' : l === 'es' ? 'Observando y planificando…' : l === 'pt' ? 'Observando e planejando…' : '正在观察与规划…'
+    return l === 'en' ? 'Observing & planning…' : l === 'es' ? 'Observando y planificando…' : l === 'pt' ? 'Observando e planejando…' : l === 'ja' ? '画面を見て考えています…' : '正在观察与规划…'
   }
   if (phase === 'running') {
     const label = actionKindLabel(kind, l)
     if (l === 'en') return `Running ${label}…`
     if (l === 'es') return `Ejecutando ${label}…`
     if (l === 'pt') return `Executando ${label}…`
+    if (l === 'ja') return `実行中：${label}…`
     return `正在${label}…`
   }
   if (phase === 'review') {
@@ -187,16 +197,17 @@ export function actionBeat(phase, kind, { retrying = false, retryAttempt = 0, la
     if (l === 'en') return label ? `Waiting to approve ${label}…` : 'Waiting for approval…'
     if (l === 'es') return label ? `Esperando aprobar ${label}…` : 'Esperando confirmación…'
     if (l === 'pt') return label ? `Aguardando aprovação: ${label}…` : 'Aguardando aprovação…'
+    if (l === 'ja') return label ? `承認待ち：${label}…` : '承認を待っています…'
     return label ? `等待确认${label}…` : '等待确认…'
   }
   if (phase === 'paused') {
-    return l === 'en' ? 'Paused' : l === 'es' ? 'En pausa' : l === 'pt' ? 'Pausado' : '已暂停'
+    return l === 'en' ? 'Paused' : l === 'es' ? 'En pausa' : l === 'pt' ? 'Pausado' : l === 'ja' ? '一時停止中' : '已暂停'
   }
   if (phase === 'done') {
-    return l === 'en' ? 'Done' : l === 'es' ? 'Completado' : l === 'pt' ? 'Concluído' : '已完成'
+    return l === 'en' ? 'Done' : l === 'es' ? 'Completado' : l === 'pt' ? 'Concluído' : l === 'ja' ? '完了' : '已完成'
   }
   if (phase === 'error') {
-    return l === 'en' ? 'Stopped with error' : l === 'es' ? 'Detenido con error' : l === 'pt' ? 'Parou com erro' : '执行出错'
+    return l === 'en' ? 'Stopped with error' : l === 'es' ? 'Detenido con error' : l === 'pt' ? 'Parou com erro' : l === 'ja' ? 'エラーで停止しました' : '执行出错'
   }
   return ''
 }
@@ -261,7 +272,7 @@ export function classifyReceipt({
   if (phase === 'error') {
     return {
       mode: 'error',
-      shortText: translate(rawText) || (l === 'en' ? 'Action failed' : l === 'es' ? 'Error al ejecutar' : l === 'pt' ? 'Falha ao executar' : '执行失败'),
+      shortText: translate(rawText) || (l === 'en' ? 'Action failed' : l === 'es' ? 'Error al ejecutar' : l === 'pt' ? 'Falha ao executar' : l === 'ja' ? '実行できませんでした' : '执行失败'),
       answerText: '',
       copyable: false,
       verification,
@@ -286,14 +297,18 @@ export function classifyReceipt({
             ? 'Respondido (sin verificar)'
             : l === 'pt'
               ? 'Respondido (não verificado)'
-              : '已回答（未核实）'
+              : l === 'ja'
+                ? '回答しました（未確認）'
+                : '已回答（未核实）'
         : l === 'en'
           ? 'Answered'
           : l === 'es'
             ? 'Respondido'
             : l === 'pt'
               ? 'Respondido'
-              : '已回答'
+              : l === 'ja'
+                ? '回答しました'
+                : '已回答'
       return {
         mode: 'answer',
         shortText,
@@ -305,11 +320,11 @@ export function classifyReceipt({
       }
     }
 
-    const doneLabel = l === 'en' ? 'Done' : l === 'es' ? 'Completado' : l === 'pt' ? 'Concluído' : '已完成'
+    const doneLabel = l === 'en' ? 'Done' : l === 'es' ? 'Completado' : l === 'pt' ? 'Concluído' : l === 'ja' ? '完了' : '已完成'
     const unverifiedLabel = !hasActions
-      ? l === 'en' ? 'No action verified' : l === 'es' ? 'Sin acción verificada' : l === 'pt' ? 'Nenhuma ação verificada' : '未执行操作，结果未核实'
-      : l === 'en' ? 'Done · unverified' : l === 'es' ? 'Completado · sin verificar' : l === 'pt' ? 'Concluído · não verificado' : '已执行 · 未核实'
-    const previewLabel = l === 'en' ? 'Preview complete' : l === 'es' ? 'Vista previa lista' : l === 'pt' ? 'Prévia concluída' : '预演完成'
+      ? l === 'en' ? 'No action verified' : l === 'es' ? 'Sin acción verificada' : l === 'pt' ? 'Nenhuma ação verificada' : l === 'ja' ? '操作なし・結果は未確認' : '未执行操作，结果未核实'
+      : l === 'en' ? 'Done · unverified' : l === 'es' ? 'Completado · sin verificar' : l === 'pt' ? 'Concluído · não verificado' : l === 'ja' ? '実行済み・結果は未確認' : '已执行 · 未核实'
+    const previewLabel = l === 'en' ? 'Preview complete' : l === 'es' ? 'Vista previa lista' : l === 'pt' ? 'Prévia concluída' : l === 'ja' ? '予行が完了しました' : '预演完成'
     const shortText = isUnverified
       ? unverifiedLabel
       : verification === 'preview'
@@ -333,7 +348,7 @@ export function classifyReceipt({
     const full = rawAnswer || rawText
     return {
       mode: 'answer',
-      shortText: l === 'en' ? 'Paused' : l === 'es' ? 'En pausa' : l === 'pt' ? 'Pausado' : '已暂停',
+      shortText: l === 'en' ? 'Paused' : l === 'es' ? 'En pausa' : l === 'pt' ? 'Pausado' : l === 'ja' ? '一時停止中' : '已暂停',
       answerText: full,
       copyable: full.length > 0,
       verification,

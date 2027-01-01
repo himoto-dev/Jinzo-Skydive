@@ -56,6 +56,7 @@ function assertFourRowTrayMenus() {
     ['en', ['Show / Hide Valen Skydive', 'Select Workspace…', 'Settings…', 'Quit']],
     ['es', ['Mostrar / Ocultar Valen Skydive', 'Seleccionar área…', 'Ajustes…', 'Salir']],
     ['pt', ['Mostrar / Ocultar Valen Skydive', 'Selecionar área…', 'Configurações…', 'Sair']],
+    ['ja', ['Valen Skydiveを表示／隠す', '範囲を選択…', '設定…', '終了']],
   ]) {
     const items = buildTrayMenuTemplate({ language: locale })
     assert.deepEqual(
@@ -360,7 +361,7 @@ export async function runRealElectronUxVerification() {
           opts,
         }
       })
-      assert.deepEqual(langGeo.opts, ['English', 'Español', 'Português', '中文'])
+      assert.deepEqual(langGeo.opts, ['日本語', 'English', 'Español', 'Português', '中文'])
       assert.ok(langGeo.popTop >= langGeo.btnBottom)
       assert.ok(langGeo.popBottom <= langGeo.vh)
       assert.ok(langGeo.scrollH <= langGeo.clientH + 1)

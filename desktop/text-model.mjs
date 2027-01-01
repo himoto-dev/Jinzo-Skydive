@@ -1,5 +1,6 @@
 import { observedLabel, ocrTarget, parseResult } from '../src/actions.mjs'
 import { paletteNames } from '../src/canvas-state.mjs'
+import { isJapanese } from '../src/japanese.mjs'
 import { bindTextClick, resolveLabel } from './ocr.mjs'
 import { comparisonRequested, compareRows } from './ocr-comparison.mjs'
 import { instructions, messagingInstructions, requestText } from './vision.mjs'
@@ -271,7 +272,8 @@ export async function textPlan(config, task, labels, signal, send = fetch) {
   for (;;) {
     signal.throwIfAborted()
     if (input.comparisonResult?.winner === null && typeof task.goal === 'string' && leavesBlank.test(task.goal)) {
-      return [{ name: 'done', text: /\p{Script=Han}/u.test(task.goal)
+      return [{ name: 'done', text: isJapanese(task.goal)
+        ? 'この表には、条件をすべて満たす選択肢がありません。' : /\p{Script=Han}/u.test(task.goal)
         ? '当前表格没有同时满足这些条件的选项。' : 'No visible option meets all the requested limits.' }]
     }
     if (input.comparisonResult && input.screenColumns && fillsForm.test(original)) {

@@ -23,12 +23,14 @@
           <i data-icon="chevronDown" class="langChevron"></i>
         </button>
         <div id="languagePopover" class="langPopover" role="listbox" aria-label="语言" hidden>
+          <button type="button" class="langOption" role="option" data-lang="ja" lang="ja" aria-selected="false"><i data-icon="check" class="langCheck"></i><span>日本語</span></button>
           <button type="button" class="langOption" role="option" data-lang="en" lang="en" aria-selected="false"><i data-icon="check" class="langCheck"></i><span>English</span></button>
           <button type="button" class="langOption" role="option" data-lang="es" lang="es-419" aria-selected="false"><i data-icon="check" class="langCheck"></i><span>Español</span></button>
           <button type="button" class="langOption" role="option" data-lang="pt" lang="pt-BR" aria-selected="false"><i data-icon="check" class="langCheck"></i><span>Português</span></button>
           <button type="button" class="langOption" role="option" data-lang="zh" lang="zh-CN" aria-selected="true"><i data-icon="check" class="langCheck"></i><span>中文</span></button>
         </div>
         <select id="language" aria-label="语言" hidden tabindex="-1">
+          <option value="ja" lang="ja">日本語</option>
           <option value="en" lang="en">English</option>
           <option value="es" lang="es-419">Español</option>
           <option value="pt" lang="pt-BR">Português</option>
@@ -615,6 +617,7 @@
           <div class="between settingsRow">
             <label class="settingsItemTitle" for="settingsLanguage">界面语言</label>
             <select id="settingsLanguage" autocomplete="off">
+              <option value="ja" lang="ja">日本語</option>
               <option value="en" lang="en">English</option>
               <option value="es" lang="es-419">Español</option>
               <option value="pt" lang="pt-BR">Português</option>

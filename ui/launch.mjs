@@ -356,6 +356,7 @@ export function formatCodexAssetMeta(asset, isEn = en) {
   if (!asset) return t('当前平台暂不支持自动准备官方登录组件。')
   const mb = (Number(asset.bytes || 0) / 1048576).toFixed(1)
   const exactBytes = Number(asset.bytes || 0).toLocaleString('en-US')
+  if (lang === 'ja') return `入手元：${asset.source}・バージョン：${asset.tag}・ファイル：${asset.file}・サイズ：${mb} MB（${exactBytes}バイト）`
   return isEn
     ? `Source: ${asset.source} · Version: ${asset.tag} · File: ${asset.file} · Size: ${mb} MB (${exactBytes} bytes)`
     : `来源：${asset.source} · 固定版本：${asset.tag} · 文件：${asset.file} · 大小：${mb} MB（${exactBytes} 字节）`
@@ -367,6 +368,10 @@ export function formatCodexProgress(progress, isEn = en) {
     const rec = (Number(progress.received || 0) / 1048576).toFixed(1)
     const tot = progress.total ? (Number(progress.total) / 1048576).toFixed(1) : ''
     const pct = Number.isFinite(progress.percent) ? `${progress.percent}%` : ''
+    if (lang === 'ja') {
+      const from = progress.source ? `（${progress.source}）` : ''
+      return tot ? `ダウンロード中${from}：${rec} / ${tot} MB${pct && `（${pct}）`}` : `ダウンロード中${from}：${rec} MB`
+    }
     const src = progress.source ? (isEn ? ` (${progress.source})` : `（${progress.source}）`) : ''
     if (tot) {
       return isEn
@@ -1116,9 +1121,10 @@ export function createLaunch({ call, connected, getCfg }) {
               '请先填写有效的 API Base 地址，再确认发送此密钥。',
               'Ingresa primero una URL válida antes de confirmar esta clave.',
             )
-          : en
-            ? 'This sk- prefix is shared by multiple providers. Choose a destination before testing or saving:'
-            : '此 sk- 前缀可能属于多个服务商。请先确认目标服务商（确认前不会发送密钥）：'
+          : pick(
+              'This sk- prefix is shared by multiple providers. Choose a destination before testing or saving:',
+              '此 sk- 前缀可能属于多个服务商。请先确认目标服务商（确认前不会发送密钥）：',
+            )
       const actions = document.createElement('div')
       actions.className = 'keyDetectActions'
       const candidates = det.candidates.includes(provider) ? det.candidates : [provider, ...det.candidates]
@@ -1174,17 +1180,19 @@ export function createLaunch({ call, connected, getCfg }) {
       const curLabel = spec.proxy ? t('第三方 API 代理') : PROVIDER_LABELS[provider] || provider
       const curHost = activeDisplayHost()
       const text = document.createElement('p')
-      text.textContent = en
-        ? `Locally recognized as a ${suggestedLabel} key (${suggestedHost}). Confirm destination before sending:`
-        : `本地识别为 ${suggestedLabel} 密钥（将发往 ${suggestedHost}）。请先确认目标服务商：`
+      text.textContent = pick(
+        `Locally recognized as a ${suggestedLabel} key (${suggestedHost}). Confirm destination before sending:`,
+        `本地识别为 ${suggestedLabel} 密钥（将发往 ${suggestedHost}）。请先确认目标服务商：`,
+      )
       const actions = document.createElement('div')
       actions.className = 'keyDetectActions'
       const useSuggested = document.createElement('button')
       useSuggested.type = 'button'
       useSuggested.disabled = busy
-      useSuggested.textContent = en
-        ? `Use ${suggestedLabel} (${suggestedHost})`
-        : `使用 ${suggestedLabel}（${suggestedHost}）`
+      useSuggested.textContent = pick(
+        `Use ${suggestedLabel} (${suggestedHost})`,
+        `使用 ${suggestedLabel}（${suggestedHost}）`,
+      )
       useSuggested.onclick = () => {
         const savedKey = $('launchKey').value
         selectProviderDefaults(det.provider, true)
@@ -1197,12 +1205,8 @@ export function createLaunch({ call, connected, getCfg }) {
       keepCurrent.type = 'button'
       keepCurrent.disabled = busy
       keepCurrent.textContent = curHost
-        ? en
-          ? `Keep ${curLabel} (${curHost})`
-          : `仍发往 ${curLabel}（${curHost}）`
-        : en
-          ? 'Enter API Base'
-          : t('填写 API Base')
+        ? pick(`Keep ${curLabel} (${curHost})`, `仍发往 ${curLabel}（${curHost}）`)
+        : t('填写 API Base')
       keepCurrent.onclick = () => {
         if (spec.proxy && !hasValidCustomBaseUrl(customBaseDraft)) {
           $('launchBaseUrl').focus()
@@ -1223,9 +1227,10 @@ export function createLaunch({ call, connected, getCfg }) {
       box.dataset.state = 'ok'
       const label = PROVIDER_LABELS[det.provider] || det.provider
       const host = det.endpoint.replace(/^https?:\/\//, '')
-      box.textContent = en
-        ? `Locally recognized as ${label} key · Destination: ${host}`
-        : `本地识别为 ${label} 密钥 · 将发往 ${host}`
+      box.textContent = pick(
+        `Locally recognized as ${label} key · Destination: ${host}`,
+        `本地识别为 ${label} 密钥 · 将发往 ${host}`,
+      )
       return false
     }
     if ((det.kind === 'ambiguous' || det.kind === 'suggested') && confirmedKeyProvider === provider) {
@@ -1237,9 +1242,10 @@ export function createLaunch({ call, connected, getCfg }) {
       box.hidden = false
       box.dataset.state = 'ok'
       const label = spec.proxy ? t('第三方 API 代理') : PROVIDER_LABELS[provider] || provider
-      box.textContent = en
-        ? `Destination confirmed: ${label} (${host})`
-        : `已确认目标服务商：${label}（${host}）`
+      box.textContent = pick(
+        `Destination confirmed: ${label} (${host})`,
+        `已确认目标服务商：${label}（${host}）`,
+      )
       return false
     }
     box.hidden = true
@@ -1347,13 +1353,12 @@ export function createLaunch({ call, connected, getCfg }) {
       status.textContent = codexLoginNotice.message
     } else if (!info.loggedIn) {
       status.textContent =
-        (en
-          ? `Official component ${info.cliVersion} ready. `
-          : `官方登录组件 ${info.cliVersion} 已就绪。`) + probeMessage('codexUnauthenticated', 'codex')
+        pick(`Official component ${info.cliVersion} ready. `, `官方登录组件 ${info.cliVersion} 已就绪。`) + probeMessage('codexUnauthenticated', 'codex')
     } else {
-      status.textContent = en
-        ? `Official component ${info.cliVersion} ready${plan}.`
-        : `官方登录组件 ${info.cliVersion} 已就绪${plan}。`
+      status.textContent = pick(
+        `Official component ${info.cliVersion} ready${plan}.`,
+        `官方登录组件 ${info.cliVersion} 已就绪${plan}。`,
+      )
     }
 
     if (!info.loggedIn) {

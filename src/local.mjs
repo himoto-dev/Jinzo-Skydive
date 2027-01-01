@@ -1,11 +1,12 @@
 // Deterministic commands for offline use. No eval, OS shell or arbitrary key codes.
 import { action } from './actions.mjs'
+import { conditionalJapanese, fromJapanese, japaneseSeparator, maskKanjiWords, splitJapanese, vetoJapanese, withdrawnJapanese } from './japanese.mjs'
 
 const point = /(-?\d+)\s*[,， ]\s*(-?\d+)/g
 const themes = [
-  ['dusk', /日落|夕阳|橙|晚霞|黄昏|sunset|dusk|orange|atardecer|ocaso|naranja/i],
-  ['sea', /海蓝|天空|蓝色|蓝天|清晨|blue|ocean|sea|cielo|oc[eé]ano|azul|(?<![\p{L}\p{N}_])mar(?![\p{L}\p{N}_])/iu],
-  ['forest', /森林|松林|绿色|松绿|绿意|forest|green|bosque|verde/i],
+  ['dusk', /夕焼け|夕日|夕暮れ|オレンジ|日落|夕阳|橙|晚霞|黄昏|sunset|dusk|orange|atardecer|ocaso|naranja/i],
+  ['sea', /海の色|海の配色|海に|空の色|青|ブルー|海蓝|天空|蓝色|蓝天|清晨|blue|ocean|sea|cielo|oc[eé]ano|azul|(?<![\p{L}\p{N}_])mar(?![\p{L}\p{N}_])/iu],
+  ['forest', /森林|森|緑|グリーン|松林|绿色|松绿|绿意|forest|green|bosque|verde/i],
 ]
 
 const shortcuts = [
@@ -31,7 +32,7 @@ const shortcuts = [
 // Only strip known request forms. Match the entire remaining command so
 // trailing conditions, changes of mind and multi-step requests cannot match.
 export function shortcut(text) {
-  const raw = text.normalize('NFC').trim()
+  const raw = (fromJapanese(text) ?? text).normalize('NFC').trim()
   if (
     /[?？]$/.test(raw) &&
     !/^(?:(?:could|can|would) you |please |(?:voc[eê] )?(?:pode|poderia) |能不能|可以|能否|请|麻烦|帮我|দয়া করে |অনুগ্রহ করে |कृपया )|(?:please|好吗|可以吗)[?？]$/i.test(
@@ -102,7 +103,7 @@ function unquoted(text) {
 // A restriction can have an object ("do not click Send"). Keep it
 // together as one clause. Only a separate request can supply an edit.
 function clauses(text) {
-  const words = unquoted(text).replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '')
+  const words = maskKanjiWords(unquoted(splitJapanese(text))).replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '')
     .replace(/\s+/g, ' ').trim()
   const parts = words.split(/[,，。;；!！…—]+|\.(?=\s|$)/).map(part => part.trim()).filter(Boolean)
   return { words, parts }
@@ -110,7 +111,7 @@ function clauses(text) {
 
 function veto(part) {
   const clause = stripPolite(part, true)
-  return /^(?:请你?|請)?(?:先|暂时|现在)?(?:别|勿|不要|不用|不许|不可以|禁止|不准|不必|不能|不点|不发|不按|不做|不执行|等下|等一等|等等|稍等|暂停|先停)|^(?:先|暂时)不|别动$/.test(clause) ||
+  return vetoJapanese(part) || /^(?:请你?|請)?(?:先|暂时|现在)?(?:别|勿|不要|不用|不许|不可以|禁止|不准|不必|不能|不点|不发|不按|不做|不执行|等下|等一等|等等|稍等|暂停|先停)|^(?:先|暂时)不|别动$/.test(clause) ||
     /^(?:pause|wait|hold (?:on|off|up)|no|nope|not|never|do not|don['’]?t)\b/i.test(clause)
 }
 
@@ -126,6 +127,7 @@ export function declined(text) {
   // ASR can drop a comma or mishear the lead-in to "not yet".
   if (/\b(?:no(?:pe)?(?:[, ]+thanks)?|not (?:yet|now))(?:,? please)?[.!！。]*$/i.test(words)) return true
   const last = parts.at(-1)
+  if (parts.length > 1 && vetoJapanese(last)) return true
   if (parts.length > 1 && /^(?:no(?:pe)?\b|not (?:now|yet)\b|(?:please )?(?:wait|hold off|hold on)\b|稍等|等一下|算了|不用了|请?(?:暂时|先)?别动)/i.test(last))
     return true
   return parts.every(part => veto(part) || /^(?:等|谢谢|多谢|please|thanks|thank you|let me think)$/i.test(stripPolite(part, true)))
@@ -182,8 +184,8 @@ const withdrawnPt = new RegExp(
 
 export function withdrawn(text) {
   if (withdrawnEdit(text)) return true
-  const spoken = unquoted(text.normalize('NFC'))
-  if (withdrawnPt.test(spoken)) return true
+  const spoken = maskKanjiWords(unquoted(text.normalize('NFC')))
+  if (withdrawnPt.test(spoken) || withdrawnJapanese(text)) return true
   return /(?:算了|等等|先别|不要|别点|别动|别滚|取消|停一下|先停|থামুন|থামো|বাতিল(?: করুন)?|অপেক্ষা করুন|रुकें|रुको|रुकिए|रद्द करें|कैंसल करें|मत कर(?:ें|ो)|\b(?:never ?mind|do not|don['’]t|cancel|hold on|stop|actually no)\b|(?:^|[^\p{L}])(?:mejor no|cancela|cancel[aá]|espera|esper[aá]|pará|detente|no lo hagas|en realidad no|dej[aá]lo)(?=$|[^\p{L}])|(?:^|[，,;.。!！?？]\s*)para\s*[。.!！?？…]*$)/iu.test(spoken)
 }
 
@@ -210,10 +212,10 @@ export function parseControlNumberCommand(text, { voice = false } = {}) {
   if (typeof text !== 'string') return null
   const raw = text.trim()
   if (!raw) return null
-  if (withdrawn(raw) || /如果|除非|假如|要是|仅当|只在|\b(?:if|unless|when|provided that)\b/i.test(unquoted(raw))) {
+  if (withdrawn(raw) || conditionalJapanese(raw) || /如果|除非|假如|要是|仅当|只在|\b(?:if|unless|when|provided that)\b/i.test(unquoted(raw))) {
     return null
   }
-  const s = stripPolite(raw, voice)
+  const s = stripPolite(fromJapanese(raw) ?? raw, voice)
   if (!s) return null
   if (SHOW_NUMBERS_RE.test(s)) return { name: 'controlNumbers', action: 'show', explicit: true }
   if (HIDE_NUMBERS_RE.test(s)) return { name: 'controlNumbers', action: 'hide', explicit: true }
@@ -249,6 +251,8 @@ function annotationColor(text) {
 }
 
 function single(text, anchors, voice) {
+  if (withdrawnJapanese(text) || conditionalJapanese(text)) throw Error('指令包含撤回或条件，请明确要执行的操作')
+  text = fromJapanese(text) ?? text
   // ASR can add a final period to a key or label. Keep ellipses, quoted
   // labels and the original text used by dictation intact.
   const raw = text.normalize('NFC').trim().replace(/[。！!।॥]+$/u, '')
@@ -360,13 +364,13 @@ function single(text, anchors, voice) {
     if (voice && anchors.forest && /^click\s+for\s+rest$/i.test(s))
       return [{ name: 'click', ...anchors.forest }]
     const theme = !p && themes.find(([, re]) => re.test(s))?.[0]
-    const target = /标题|title|t[ií]tulo/i.test(s)
+    const target = /タイトル|标题|title|t[ií]tulo/i.test(s)
       ? 'title'
-      : /还原|重置|reset|restablecer|restaurar|reiniciar/i.test(s)
+      : /リセット|还原|重置|reset|restablecer|restaurar|reiniciar/i.test(s)
         ? 'reset'
-        : /星|收藏|favorite|star|favorit[oa]s?|estrella/i.test(s)
+        : /お気に入り|星|收藏|favorite|star|favorit[oa]s?|estrella/i.test(s)
           ? 'star'
-          : theme || (/颜色|主题|色板|colour|color|tema|paleta/i.test(s) ? 'swatches' : null)
+          : theme || (/配色|颜色|主题|色板|colour|color|tema|paleta/i.test(s) ? 'swatches' : null)
     const pos = anchors[target]
     if (pos && mark)
       return [
@@ -408,7 +412,8 @@ export function planLocal(text, anchors, { voice = false } = {}) {
   // Leave separators in quoted field values intact.
   const parts = []
   let start = 0
-  const separator = /"[^"]*"|“[^”]*”|「[^」]*」|\s*[;；]\s*|，?然后|,?\s+(?:then|y\s+luego),?\s+/gi
+  const separators = /"[^"]*"|“[^”]*”|「[^」]*」|\s*[;；]\s*|，?然后|,?\s+(?:then|y\s+luego),?\s+/gi.source
+  const separator = new RegExp(separators + '|' + japaneseSeparator, 'gi')
   for (const match of text.matchAll(separator)) {
     if (/^["“「]/.test(match[0])) continue
     // A comma after “then” can be ASR punctuation in a key sequence,

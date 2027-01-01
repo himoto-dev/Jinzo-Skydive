@@ -39,6 +39,8 @@ try {
     [standalone, 'zh', 390, 844],
     [standalone, 'en', 390, 844],
     [standalone, 'pt-BR', 390, 844],
+    [standalone, 'ja', 1120, 820],
+    [standalone, 'ja', 390, 844],
   ]
 
   async function checkWorkflowForms() {
@@ -169,14 +171,14 @@ try {
     assert.equal(await focusedId(), 'config')
 
     // Globe language menu
-    const locales = ['en', 'es-419', 'pt-BR', 'zh-CN']
+    const locales = ['en', 'es-419', 'pt-BR', 'zh-CN', 'ja']
     const langBtn = $('#languageBtn')
     const langPopover = $('#languagePopover')
     await langBtn.click()
     assert(await langPopover.isVisible())
     assert.deepEqual(
       await langPopover.locator('.langOption span').allTextContents(),
-      ['English', 'Español', 'Português', '中文'],
+      ['日本語', 'English', 'Español', 'Português', '中文'],
     )
     const popBox = await page.evaluate(() => {
       const b = document.getElementById('languageBtn').getBoundingClientRect()

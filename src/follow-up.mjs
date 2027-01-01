@@ -1,5 +1,6 @@
 // Pure follow-up classification, quote-aware parsing, and goal-merging helpers (#332 / #350).
 // Browser-safe: no Node built-ins so src/session.mjs and ui/app.mjs can import it directly.
+import { acknowledgeJapanese, appendJapanese, controlJapanese, correctionJapanese, isJapanese, replacementJapanese, replacementTarget, reportedJapanese, switchJapanese } from './japanese.mjs'
 import { declined, expectsLabel, withdrawn, withdrawnCommand } from './local.mjs'
 import { changeIntent, hasQuestionEnding, questionKind, requestClauses } from './paused-questions.mjs'
 
@@ -23,9 +24,9 @@ const EXPLICIT_SWITCH_RE =
 const EXPLICIT_APPEND_RE =
   /^(?:(?:补充(?:一下|要求)?|另外|还有(?:就是)?|还要|顺便|顺带|同时(?:还要)?|附带|加上)\s*[:：,，]?\s*([\s\S]+)|再((?:加上|补充|顺便|加一?个|附带|帮我|把|选|点|写|填|查|找|发)[\s\S]+)|(?:also|additionally|plus|and\s+also|in\s+addition|on\s+top\s+of\s+that|by\s+the\s+way|one\s+more\s+thing|append|supplement)\s*[:：,，]?\s*([\s\S]+))$/i
 const INDEFINITE_TARGET_RE =
-  /^(?:that|this|it|one|other\s+one|something|something\s+else|anything|nothing|none|which|what|continue|resume|cancel|stop|the\s+continue\s+button|那个|这个|它|随便|随意|其它|其他|哪项|哪个|继续|继续按钮|取消|停止)$/i
+  /^(?:that|this|it|one|other\s+one|something|something\s+else|anything|nothing|none|which|what|continue|resume|cancel|stop|the\s+continue\s+button|それ|これ|あれ|どれか|何か|そのまま|那个|这个|它|随便|随意|其它|其他|哪项|哪个|继续|继续按钮|取消|停止)$/i
 const SENSITIVE_ONE_BREATH_RE =
-  /\b(?:and\s+send|delete|remove|erase|pay|purchase|submit|send)\b|删除|清空|发送|提交|付款|支付/i
+  /\b(?:and\s+send|delete|remove|erase|pay|purchase|submit|send)\b|删除|清空|发送|提交|付款|支付|送信|削除|消去|支払|購入|注文|投稿|公開/i
 
 export function validateFollowUpDecision(raw, { minConfidence = 0.5 } = {}) {
   if (!raw || typeof raw !== 'object') return null
@@ -57,13 +58,14 @@ export function formatFollowUpRevision(originalGoal, choice, utterance, mergedTe
   if (!rawUtterance) return ''
   if (!base) return rawUtterance
 
+  const ja = isJapanese(base + rawUtterance)
   const zh = /\p{Script=Han}/u.test(base + rawUtterance)
   if (choice === 'append') {
-    const merged = zh ? `${base}，补充要求：${rawUtterance}` : `${base}; additionally: ${rawUtterance}`
+    const merged = ja ? `${base}。追加の指示：${rawUtterance}` : zh ? `${base}，补充要求：${rawUtterance}` : `${base}; additionally: ${rawUtterance}`
     return merged.length <= MAX_TEXT_LENGTH ? merged : rawUtterance
   }
   if (choice === 'revise') {
-    const merged = zh ? `${base}，修改要求：${rawUtterance}` : `${base}; updated request: ${rawUtterance}`
+    const merged = ja ? `${base}。変更の指示：${rawUtterance}` : zh ? `${base}，修改要求：${rawUtterance}` : `${base}; updated request: ${rawUtterance}`
     return merged.length <= MAX_TEXT_LENGTH ? merged : rawUtterance
   }
   return rawUtterance
@@ -111,7 +113,7 @@ export function isQuotedOrReportedText(text) {
   if (!trimmed || hasUnbalancedQuotes(trimmed)) return false
   const masked = maskQuotedSpans(trimmed).replace(/[。.!！…]+$/, '').trim()
   if (masked === '""') return true
-  if (REPORTED_TEXT_RE.test(masked)) return true
+  if (REPORTED_TEXT_RE.test(masked) || reportedJapanese.test(masked)) return true
   return false
 }
 
@@ -124,7 +126,7 @@ function splitUnquotedClauses(text) {
   let cjkDepth = 0
   const openCjk = new Set(['“', '「', '『'])
   const closeCjk = new Set(['”', '」', '』'])
-  const sepRe = /[,，。;；!！?？…]/
+  const sepRe = isJapanese(text) ? /[,，、。;；!！?？…]/ : /[,，。;；!！?？…]/
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
     if (ch === '"') {
@@ -157,6 +159,11 @@ function splitUnquotedClauses(text) {
 export function extractCorrectionPayload(text) {
   const trimmed = text.trim()
   const masked = maskQuotedSpans(trimmed)
+
+  const japanese = correctionJapanese(trimmed)
+  if (japanese) return { payload: (japanese[1] ?? '').trim(), explicit: true }
+  const replaced = replacementJapanese(trimmed)
+  if (replaced) return { payload: replaced, explicit: true }
 
   const marked =
     /^(?:改口\s*[:：,，。…]*\s*|(?:revise|modificar)\s*[:：]\s*|revise\s+the\s+current\s+task\b\s*[:：,]?\s*)([\s\S]*)$/i.exec(
@@ -209,6 +216,7 @@ function unquote(value) {
 
 function extractSelectionTarget(correction) {
   const clean = correction.trim().replace(/[.!。！]+$/, '').trim()
+  if (isJapanese(clean)) return replacementTarget(clean)
   const enInstead = /^(?:no\s*[,，.…]*\s*)?(?:use|choose|select|pick|click)\s+(.+?)\s+instead(?:\s+of\s+\S[\s\S]*)?$/i.exec(clean)
   if (enInstead) return unquote(enInstead[1])
   const enSwitch = /^(?:switch|change|make)\s+(?:that|it)?\s*(?:to\s+)?(.+)$/i.exec(clean)
@@ -246,7 +254,7 @@ export function parseCorrectionWithContinue(text) {
 
   const last = clauses.at(-1)
   const lastMasked = maskQuotedSpans(last.text)
-  if (lastMasked.includes('""') || !CONTINUATION_CLAUSE_RE.test(lastMasked)) return null
+  if (lastMasked.includes('""') || !(CONTINUATION_CLAUSE_RE.test(lastMasked) || controlJapanese(lastMasked) === 'resume')) return null
 
   const prefixText = trimmed.slice(0, clauses.at(-2).end).trim()
   if (!prefixText) return null
@@ -271,7 +279,7 @@ export function parseCorrectionWithContinue(text) {
   if (target !== null) {
     const cleanTarget = target.trim()
     if (!cleanTarget || INDEFINITE_TARGET_RE.test(cleanTarget) || isQuestionText(cleanTarget)) return null
-    if (/\b(?:continue|resume|cancel|stop)\b/i.test(cleanTarget) || /(?:继续|取消|停止)(?:按钮)?$/.test(cleanTarget)) {
+    if (/\b(?:continue|resume|cancel|stop)\b/i.test(cleanTarget) || /(?:继续|取消|停止|続行|再開|キャンセル)(?:按钮|ボタン)?$/.test(cleanTarget)) {
       return null
     }
   }
@@ -322,12 +330,12 @@ export function classifyFollowUpLocally(
   const masked = maskQuotedSpans(text)
 
   // 1. Stop / interrupt takes highest priority (except button-label commands or questions).
-  if (!hasQuestionEnding(masked) && !isNamedControlCommand(masked) && STOP_COMMAND_RE.test(masked)) {
+  if (!hasQuestionEnding(masked) && !isNamedControlCommand(masked) && (STOP_COMMAND_RE.test(masked) || controlJapanese(masked) === 'stop')) {
     return { choice: 'interrupt', mergedText: '', readOnly: true, confidence: 1, source: 'local', reason: 'stop' }
   }
 
   // 2. Pure wait / pause / hesitation keeps the task paused without calling any model.
-  if (!hasQuestionEnding(masked) && WAIT_COMMAND_RE.test(masked)) {
+  if (!hasQuestionEnding(masked) && (WAIT_COMMAND_RE.test(masked) || acknowledgeJapanese.test(masked) || controlJapanese(masked) === 'pause')) {
     return { choice: 'wait', mergedText: '', manual: true, readOnly: true, confidence: 1, source: 'local', reason: 'wait' }
   }
 
@@ -349,14 +357,14 @@ export function classifyFollowUpLocally(
   }
 
   // 4. Bare resume (unquoted, not a question).
-  if (!hasQuestionEnding(masked) && BARE_RESUME_RE.test(masked)) {
+  if (!hasQuestionEnding(masked) && (BARE_RESUME_RE.test(masked) || controlJapanese(masked) === 'resume')) {
     return { choice: 'resume', mergedText: '', confidence: 1, source: 'local', reason: 'resume' }
   }
 
   // 5. Mid-task progress / why / screen / clarify questions.
   // Check the payload after explicit correction/switch markers too ("Actually, what have you done?").
   const correctionCheck = extractCorrectionPayload(text)
-  const switchCheck = EXPLICIT_SWITCH_RE.exec(masked)
+  const switchCheck = EXPLICIT_SWITCH_RE.exec(masked) ?? switchJapanese.exec(masked)
   const questionProbe = correctionCheck?.payload
     ? maskQuotedSpans(correctionCheck.payload)
     : switchCheck
@@ -401,7 +409,7 @@ export function classifyFollowUpLocally(
   // 6. Explicit task switch (check masked so quoted "换个任务" inside typing doesn't match).
   if (switchCheck) {
     // Re-extract from original text to preserve quoted arguments verbatim.
-    const rawSwitch = EXPLICIT_SWITCH_RE.exec(text)
+    const rawSwitch = EXPLICIT_SWITCH_RE.exec(text) ?? switchJapanese.exec(text)
     const nextGoal = (rawSwitch?.[1] || rawSwitch?.[2] || rawSwitch?.[3] || rawSwitch?.[4] || '').trim()
     const maskedNext = maskQuotedSpans(nextGoal)
     if (!nextGoal || declined(maskedNext) || withdrawnCommand(maskedNext) || !changeIntent(maskedNext) || isQuestionText(nextGoal)) {
@@ -417,8 +425,8 @@ export function classifyFollowUpLocally(
   }
 
   // 7. Explicit append / supplement.
-  if (EXPLICIT_APPEND_RE.test(masked)) {
-    const rawAppend = EXPLICIT_APPEND_RE.exec(text)
+  if (EXPLICIT_APPEND_RE.test(masked) || appendJapanese.test(masked)) {
+    const rawAppend = EXPLICIT_APPEND_RE.exec(text) ?? appendJapanese.exec(text)
     const addition = (rawAppend?.[1] || rawAppend?.[2] || rawAppend?.[3] || '').trim()
     const maskedAdd = maskQuotedSpans(addition)
     if (!addition || declined(maskedAdd) || withdrawnCommand(maskedAdd) || !changeIntent(maskedAdd) || isQuestionText(addition)) {

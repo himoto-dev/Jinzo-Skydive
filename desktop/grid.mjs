@@ -25,12 +25,12 @@ export function parseGrid(text, active) {
     .toLowerCase()
     .replace(/[\s，,。.!！、]/gu, '')
     .replace(/[一二三四五六七八九]/g, (c) => String('一二三四五六七八九'.indexOf(c) + 1))
-  if (/^(hidegrid|关闭网格|隐藏网格)$/.test(value)) return 'hide'
-  if (/^(gridclick|点击网格|网格点击)$/.test(value)) return 'click'
-  const match = value.match(/^(?:showgrid|grid|显示网格|网格)([1-9]*)$/)
+  if (/^(hidegrid|(?:マス目|グリッド)を(?:隠す|隠して|消す|消して)|关闭网格|隐藏网格)$/.test(value)) return 'hide'
+  if (/^(gridclick|(?:マス目|グリッド)をクリック(?:する|して)?|点击网格|网格点击)$/.test(value)) return 'click'
+  const match = value.match(/^(?:showgrid|grid|(?:マス目|グリッド)(?:を表示(?:する|して)?)?|显示网格|网格)([1-9]*)$/)
   if (match) return match[1] || 'show'
   if (active && /^[1-9]+$/.test(value)) return value
-  if (/^(?:showgrid|grid|显示网格|网格)/.test(value) || (active && /^\d+$/.test(value))) return 'invalid'
+  if (/^(?:showgrid|grid|マス目|グリッド|显示网格|网格)/.test(value) || (active && /^\d+$/.test(value))) return 'invalid'
   return null
 }
 

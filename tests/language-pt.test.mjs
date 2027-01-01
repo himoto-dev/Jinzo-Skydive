@@ -103,7 +103,7 @@ test('pt-BR shows English for a missing translation and never Chinese', async ()
 })
 
 test('the language picker selects any locale directly and only reloads for a change', async () => {
-  const locales = { en: 'en', es: 'es-419', pt: 'pt-BR', zh: 'zh-CN' }
+  const locales = { en: 'en', es: 'es-419', pt: 'pt-BR', zh: 'zh-CN', ja: 'ja' }
   for (const [current, locale] of Object.entries(locales)) {
     for (const next of [...Object.keys(locales), 'unknown']) {
       await withLanguage({ saved: current }, ({ localize }, page) => {

@@ -89,7 +89,7 @@ let voiceState = 'idle'
 let voiceProgress = ''
 let voiceError = ''
 let speechPack = 'zh-en'
-let speechLanguage = en ? 'en' : 'zh'
+let speechLanguage = ['ja', 'zh'].includes(lang) ? lang : 'en'
 let updateState = null
 let lastRenderedState = { phase: 'idle' }
 let yieldActive = false
@@ -883,9 +883,10 @@ function render(state = { phase: 'idle' }) {
       const deadline = performance.now() + ms
       const tick = () => {
         const left = Math.max(0.1, (deadline - performance.now()) / 1000).toFixed(1)
-        $('why').textContent = en
-          ? `Auto-approving in ${left} s — move pointer or press Esc to cancel.`
-          : `${left} 秒后自动执行 — 移动鼠标或按 Esc 取消。`
+        $('why').textContent = pick(
+          `Auto-approving in ${left} s — move pointer or press Esc to cancel.`,
+          `${left} 秒后自动执行 — 移动鼠标或按 Esc 取消。`,
+        )
       }
       tick()
       countdownTimer = setInterval(tick, 100)
@@ -1880,9 +1881,10 @@ if (native) {
       box.hidden = false
       box.dataset.state = 'warn'
       const text = document.createElement('p')
-      text.textContent = en
-        ? 'Confirm destination before testing or saving:'
-        : '此 sk- 前缀可能属于多个服务商，请先确认目标服务商：'
+      text.textContent = pick(
+        'Confirm destination before testing or saving:',
+        '此 sk- 前缀可能属于多个服务商，请先确认目标服务商：',
+      )
       const actions = document.createElement('div')
       actions.className = 'keyDetectActions'
       const candidates = det.candidates.includes(p) ? det.candidates : [p, ...det.candidates]
@@ -1924,18 +1926,19 @@ if (native) {
       const suggestedHost = det.endpoint.replace(/^https?:\/\//, '')
       const curLabel = settingsProviderNames[p] || p
       const text = document.createElement('p')
-      text.textContent = en
-        ? `Recognized as ${suggestedLabel} (${suggestedHost}). Confirm destination:`
-        : `本地识别为 ${suggestedLabel} 密钥（${suggestedHost}），请确认目标：`
+      text.textContent = pick(
+        `Recognized as ${suggestedLabel} (${suggestedHost}). Confirm destination:`,
+        `本地识别为 ${suggestedLabel} 密钥（${suggestedHost}），请确认目标：`,
+      )
       const actions = document.createElement('div')
       actions.className = 'keyDetectActions'
       const useSuggested = document.createElement('button')
       useSuggested.type = 'button'
-      useSuggested.textContent = en ? `Switch to ${suggestedLabel}` : `切换至 ${suggestedLabel}`
+      useSuggested.textContent = pick(`Switch to ${suggestedLabel}`, `切换至 ${suggestedLabel}`)
       useSuggested.onclick = () => switchWithKey(det.provider)
       const keepCurrent = document.createElement('button')
       keepCurrent.type = 'button'
-      keepCurrent.textContent = en ? `Keep ${curLabel}` : `仍使用 ${curLabel}`
+      keepCurrent.textContent = pick(`Keep ${curLabel}`, `仍使用 ${curLabel}`)
       keepCurrent.onclick = () => {
         if (p === 'proxy' && !hasValidCustomBaseUrl()) return $('baseUrl').focus()
         confirmedSettingsKeyProvider = p
@@ -2145,7 +2148,7 @@ if (native) {
         status.textContent = t('未检测到运行中的本机服务')
         return
       }
-      status.textContent = en ? `Found ${models.length} local model(s).` : `检测到 ${models.length} 个本机模型。`
+      status.textContent = pick(`Found ${models.length} local model(s).`, `检测到 ${models.length} 个本机模型。`)
       select.append(new Option(t('已发现的本机模型'), ''))
       for (const m of models) {
         const prefix = m.provider === 'ollama' ? 'Ollama' : 'LM Studio'

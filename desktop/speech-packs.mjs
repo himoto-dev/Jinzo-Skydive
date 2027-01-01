@@ -55,7 +55,7 @@ export const QWEN3_ASR_MODEL_NAME = 'sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25'
 export const QWEN3_ASR_SHA256 =
   '393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96'
 
-export const SPEECH_LANGUAGES = Object.freeze(['zh', 'en', 'bn', 'hi', 'pl', 'pt', 'auto'])
+export const SPEECH_LANGUAGES = Object.freeze(['zh', 'en', 'ja', 'bn', 'hi', 'pl', 'pt', 'auto'])
 
 export const SPEECH_LANGUAGE_META = Object.freeze({
   zh: Object.freeze({
@@ -71,6 +71,13 @@ export const SPEECH_LANGUAGE_META = Object.freeze({
     labelZh: '英文',
     labelEn: 'English (en)',
     requiresMultilingual: false,
+  }),
+  ja: Object.freeze({
+    code: 'ja',
+    native: '日本語',
+    labelZh: '日语（日本語）',
+    labelEn: 'Japanese (日本語 · ja)',
+    requiresMultilingual: true,
   }),
   bn: Object.freeze({
     code: 'bn',
@@ -136,7 +143,7 @@ export const SPEECH_PACKS = Object.freeze({
     maxArchiveBytes: MAX_ARCHIVE_BYTES,
     sizeLabel: '198 MB',
     license: 'MIT',
-    languages: Object.freeze(['auto', 'bn', 'hi', 'pl', 'pt', 'zh', 'en']),
+    languages: Object.freeze(['auto', 'ja', 'bn', 'hi', 'pl', 'pt', 'zh', 'en']),
     vad: SILERO_VAD_SPEC,
   }),
   [QWEN3_SPEECH_PACK]: Object.freeze({
@@ -151,7 +158,7 @@ export const SPEECH_PACKS = Object.freeze({
     maxArchiveBytes: MAX_QWEN3_ARCHIVE_BYTES,
     sizeLabel: '838 MB',
     license: 'Apache-2.0',
-    languages: Object.freeze(['auto', 'zh', 'en', 'hi', 'pl']),
+    languages: Object.freeze(['auto', 'zh', 'en', 'ja', 'hi', 'pl']),
     vad: SILERO_VAD_SPEC,
   }),
 })

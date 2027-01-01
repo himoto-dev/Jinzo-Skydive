@@ -42,6 +42,18 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* 日本語：中国語の字形にならない書体を選び、文節で折り返す。 */
+:root:lang(ja) {
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Hiragino Sans',
+    'Noto Sans JP', 'Yu Gothic UI', Meiryo, 'Noto Sans CJK JP', sans-serif;
+  /* `monospace` だけだと、日本語環境では幅の狭い和文ゴシックになる。 */
+  --mono: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Mono', Consolas, 'Noto Sans JP', monospace;
+  line-break: strict;
+  word-break: auto-phrase;
+  overflow-wrap: break-word;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --ink: #f5f5f7;
@@ -951,7 +963,7 @@ input[type='checkbox'] {
   background: var(--control-bg);
   color: var(--muted);
   font-size: 10.8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
 
 #launchBaseUrl,
@@ -971,7 +983,7 @@ input[type='checkbox'] {
 #launchBaseUrl,
 #launchModelId,
 #launchCliModelId {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
 
 #launchBaseUrl[readonly],
@@ -1111,7 +1123,7 @@ input[type='checkbox'] {
 }
 
 .monoHint {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 11px;
 }
 

@@ -1,13 +1,15 @@
 const params = new URLSearchParams(location.search)
 const langParam = (params.get('lang') || '').toLowerCase()
-const lang = langParam.startsWith('zh')
+const lang = langParam.startsWith('ja')
+  ? 'ja'
+  : langParam.startsWith('zh')
   ? 'zh'
   : langParam.startsWith('es')
     ? 'es'
     : langParam.startsWith('pt')
       ? 'pt'
       : 'en'
-const pick = (en, zh, es, pt) => (lang === 'zh' ? zh : lang === 'es' ? es : lang === 'pt' ? pt : en)
+const pick = (en, zh, es, pt, ja) => (lang === 'ja' ? ja : lang === 'zh' ? zh : lang === 'es' ? es : lang === 'pt' ? pt : en)
 const displayLabel = params.get('display') || ''
 const prefix = displayLabel ? displayLabel + ' · ' : ''
 const hint = document.getElementById('hint')
@@ -21,8 +23,9 @@ hint.textContent =
     '拖动框选工作区 · 按 Esc 取消',
     'Arrastra para elegir un área · Esc cancela',
     'Arraste para selecionar a área · Esc cancela',
+    'ドラッグして範囲を選択 · Escで取り消し',
   )
-fullScreenBtn.textContent = pick('Full Screen', '恢复全屏', 'Pantalla completa', 'Tela cheia')
+fullScreenBtn.textContent = pick('Full Screen', '恢复全屏', 'Pantalla completa', 'Tela cheia', '画面全体')
 
 fullScreenBtn.addEventListener('pointerdown', (e) => {
   e.stopPropagation()
@@ -60,7 +63,7 @@ function draw(e) {
     ' × ' +
     region.height +
     '  ·  ' +
-    pick('Esc cancels', '按 Esc 取消', 'Esc cancela', 'Esc cancela')
+    pick('Esc cancels', '按 Esc 取消', 'Esc cancela', 'Esc cancela', 'Escで取り消し')
   return region
 }
 
@@ -87,6 +90,7 @@ document.body.onpointerup = (e) => {
       '请至少框选 120 × 80 的区域',
       'Selecciona al menos 120 × 80',
       'Selecione pelo menos 120 × 80',
+      '120 × 80以上の範囲を選んでください',
     )
     return
   }

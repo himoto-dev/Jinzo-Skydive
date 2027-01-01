@@ -1625,7 +1625,9 @@ async function chooseRegion(options) {
   picker.setBounds(display.bounds)
   picker.setAlwaysOnTop(true, 'screen-saver')
   const rawLang = String(request.language || 'en').toLowerCase()
-  const lang = rawLang.startsWith('zh')
+  const lang = rawLang.startsWith('ja')
+    ? 'ja'
+    : rawLang.startsWith('zh')
     ? 'zh'
     : rawLang.startsWith('es')
       ? 'es'
@@ -2307,7 +2309,7 @@ function windowControls() {
     boot(data) {
       updateLanguage = data
       trayController?.setLanguage(data)
-      if (!speechPrefsInitialized) speechLanguage = data === 'zh' ? 'zh' : 'en'
+      if (!speechPrefsInitialized) speechLanguage = ['ja', 'zh'].includes(data) ? data : 'en'
       return capabilities()
     },
     uiReady() {
@@ -3116,6 +3118,7 @@ else
       platform: process.platform,
       argv: process.argv,
       en: !String(app.getLocale?.() || '').toLowerCase().startsWith('zh'),
+      language: /^ja/i.test(String(app.getLocale?.() || '')) ? 'ja' : undefined,
       hooks: {
         getWindow: () => win,
         isSelecting: () => !!selecting,

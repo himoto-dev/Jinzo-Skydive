@@ -14,7 +14,7 @@ export function formatDuration(ms) {
   if (safe < 60_000) return (safe / 1000).toFixed(2) + ' s'
   const mins = Math.floor(safe / 60_000)
   const secs = Math.floor((safe % 60_000) / 1000)
-  return `${mins}m ${secs}s`
+  return lang === 'ja' ? `${mins}分${secs}秒` : `${mins}m ${secs}s`
 }
 
 export function formatStepOutcome(outcome, locale = lang) {
@@ -98,7 +98,7 @@ export function renderWorkflowContent(container, report, options = {}) {
   const requests = Array.isArray(report.requests) ? report.requests : []
   const reported = Number(report.reported) || 0
   const tokens = report.tokens ?? null
-  const numLocale = ({ zh: 'zh-CN', es: 'es-419', pt: 'pt-BR' })[locale] ?? 'en'
+  const numLocale = ({ ja: 'ja-JP', zh: 'zh-CN', es: 'es-419', pt: 'pt-BR' })[locale] ?? 'en'
   const number = (val) => Number(val || 0).toLocaleString(numLocale)
 
   function row(labelText, valueText, ms) {
@@ -213,7 +213,7 @@ export function showReport(report, options = {}) {
   }
 
   const { actions = 0, elapsedMs = 0, reported = 0, requests = [], tokens = null } = report
-  const numLocale = ({ zh: 'zh-CN', es: 'es-419', pt: 'pt-BR' })[locale] ?? 'en'
+  const numLocale = ({ ja: 'ja-JP', zh: 'zh-CN', es: 'es-419', pt: 'pt-BR' })[locale] ?? 'en'
   const number = (val) => Number(val || 0).toLocaleString(numLocale)
   const parts = [
     actions + byLocale(locale, actions === 1 ? ' action' : ' actions', ' 步', actions === 1 ? ' acción' : ' acciones'),

@@ -434,6 +434,21 @@ export async function openMic(rate, options = {}) {
 }
 
 const STATUS_LABELS = {
+  ja: {
+    idle: 'マイクはオフです',
+    preparing: '音声を準備しています…',
+    'warming-device': 'マイクを準備しています…',
+    ready: 'マイクの準備ができました・聞き取り中',
+    reconnecting: 'マイクが切れました。つなぎ直しています…',
+    stalled: 'マイクの音が届いていません。Bluetoothやミュートを確かめてください',
+    disconnected: 'マイクが切断されました',
+    error: '使えるマイクが見つかりません',
+    continuousOn: '連続',
+    continuousOff: '1回ずつ',
+    reconnect: 'つなぎ直す',
+    useDefault: '既定のマイクを使う',
+    stop: '聞き取りを停止',
+  },
   zh: {
     idle: '麦克风未开启',
     preparing: '正在准备语音…',
@@ -508,7 +523,8 @@ export function mountMicStatus(root, callbacks = {}) {
   root.append(panel)
 
   function update(snapshot = {}) {
-    const lang = String(snapshot.lang || callbacks.lang || 'zh').toLowerCase().startsWith('en') ? 'en' : 'zh'
+    const code = String(snapshot.lang || callbacks.lang || 'zh').toLowerCase()
+    const lang = ['ja', 'en'].find((name) => code.startsWith(name)) ?? 'zh'
     const copy = STATUS_LABELS[lang]
     const state = snapshot.state || 'idle'
     panel.dataset.voiceState = state

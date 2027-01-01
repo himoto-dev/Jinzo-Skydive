@@ -66,11 +66,14 @@ if (isMain()) {
   const controller = new AbortController()
   const desktop = process.env.SKYDIVE_VOICE_INSTALL_IPC === '1'
   if (desktop) process.stdin.resume().once('end', () => controller.abort())
+  // The app translates these messages itself. In a terminal, follow the system language.
+  const { t } = desktop ? { t: (text) => text } : await import('../ui/language.mjs')
   try {
     let nextProgress = 0
     await installVoice({
       ...parseVoiceInstallArgs(process.argv.slice(2)),
       signal: controller.signal,
+      log: (message, ...rest) => console.log(t(message), ...rest),
       onProgress(received, total) {
         if (!desktop || (Date.now() < nextProgress && received !== total)) return
         nextProgress = Date.now() + 500
@@ -80,9 +83,10 @@ if (isMain()) {
   } catch (error) {
     if (controller.signal.aborted) process.exitCode = 3
     else {
-      if (!(error instanceof VoiceSourceError)) throw error
-      console.error(error.message)
-      process.exitCode = 2
+      const source = error instanceof VoiceSourceError
+      if (desktop && !source) throw error
+      console.error(t(error.message))
+      process.exitCode = source ? 2 : 1
     }
   } finally {
     if (desktop) process.stdin.destroy()

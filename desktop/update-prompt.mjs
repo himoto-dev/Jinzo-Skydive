@@ -1,5 +1,14 @@
 // The main window owns the sheet. Never steal focus from another application.
 const messages = {
+  ja: {
+    offline: '更新パッケージを選んでください。同じ公式リリースのlatest.jsonを、このフォルダに一緒に入れておいてください。',
+    title: 'Valen Skydiveの新しいバージョン v', update: '更新して再起動', later: 'あとで', view: 'リリースを見る', skip: 'このバージョンを飛ばす',
+    install: '先に作業を保存してください。更新をダウンロードして確認したあと、Valen Skydiveを再起動します。',
+    authorize: '先に作業を保存してください。確認済みの更新を入れる前に、システムが管理者の許可を求めます。そのあとValen Skydiveを再起動します。',
+    manual: 'このインストール方法では、手動で更新する必要があります。リリースページを開いてダウンロードしてください。',
+    deferred: 'Valen Skydiveは作業中です。準備ができたら、設定から更新を完了してください。',
+    failed: '更新に失敗しました。設定からもう一度更新を確認してください。',
+  },
   en: {
     offline: 'Select the package. Keep latest.json from the same official release in this folder.',
     title: 'Valen Skydive v', update: 'Update and restart', later: 'Later', view: 'View release', skip: 'Skip this version',

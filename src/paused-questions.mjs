@@ -1,8 +1,9 @@
+import { questionEndingJapanese, questionKindJapanese, splitJapanese } from './japanese.mjs'
 import { declined, withdrawn } from './local.mjs'
 
 // Keep quoted labels and text values together, including their punctuation.
 export function requestClauses(text, quoted = '""') {
-  return text
+  return splitJapanese(text)
     .replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, quoted)
     .split(/[,，。;；!！…]+|\.(?=\s|$)/)
     .map((part) => part.trim())
@@ -16,7 +17,7 @@ export function changeIntent(text) {
   if (declined(text)) return ''
   return requestClauses(text)
     .filter((part) => {
-      const rest = part.replace(/^请?先?(?:别|不要)(?:保存|发送)|别动$|^(?:please )?(?:do not|don['’]t) send\b/i, '')
+      const rest = part.replace(/^请?先?(?:别|不要)(?:保存|发送)|别动$|^(?:please )?(?:do not|don['’]t) send\b|(?:保存し|送信し|送ら)ないで(?:ください)?$/i, '')
       return rest === part || withdrawn(rest)
     })
     .join(', ')
@@ -24,7 +25,7 @@ export function changeIntent(text) {
 
 // Speech recognizers can omit the punctuation of a spoken question.
 export function hasQuestionEnding(text) {
-  return /[?？]|[吗呢么没不]$|没有$/.test(text)
+  return /[?？]|[吗呢么没不]$|没有$/.test(text) || questionEndingJapanese(text)
 }
 
 // Keep the outer question visible. Mask only a noun modifier in a target
@@ -53,6 +54,8 @@ function questionClause(text) {
 // and workflow parsers, some of which intentionally strip polite questions.
 export function questionKind(text) {
   if (/[?？]$/.test(text) && /https?:\/\//i.test(text)) return 'clarify'
+  const japanese = questionKindJapanese(text)
+  if (japanese) return japanese
   const phrase = text.trim()
     .replace(/^(?:pause\b|wait\b|hold on\b|暂停|等一下|等等)[\s,，.。!！:：…]*/i, '')
     .replace(/"[^"]*"|“[^”]*”|「[^」]*」|https?:\/\/\S+/gi, '""')
@@ -81,10 +84,10 @@ export function questionKind(text) {
 }
 
 const labels = {
-  click: ['click', '点击'], rightClick: ['right click', '右键点击'], doubleClick: ['double click', '双击'],
-  type: ['typing', '输入文字'], key: ['keypress', '按键'], scroll: ['scroll', '滚动'],
-  drag: ['drag', '拖动'], move: ['pointer move', '移动指针'], wait: ['wait', '等待'],
-  mark: ['annotation', '标注'], send: ['send request', '发送请求'], other: ['step', '步骤'],
+  click: ['click', '点击', 'クリック'], rightClick: ['right click', '右键点击', '右クリック'], doubleClick: ['double click', '双击', 'ダブルクリック'],
+  type: ['typing', '输入文字', '文字入力'], key: ['keypress', '按键', 'キー操作'], scroll: ['scroll', '滚动', 'スクロール'],
+  drag: ['drag', '拖动', 'ドラッグ'], move: ['pointer move', '移动指针', 'ポインターの移動'], wait: ['wait', '等待', '待機'],
+  mark: ['annotation', '标注', '印付け'], send: ['send request', '发送请求', '送信'], other: ['step', '步骤', '操作'],
 }
 
 function kind(name) {
@@ -109,7 +112,19 @@ export function progressOf(task, dryRun) {
   }
 }
 
+// zh is true for Chinese, 'ja' for Japanese and false for English.
+const column = (zh) => (zh === 'ja' ? 2 : zh ? 1 : 0)
+
+function statusTextJapanese(p) {
+  const label = (name) => labels[name][2]
+  const last = p.last ? `（最後の操作：${label(p.last)}）` : ''
+  const count = p.dispatched == null ? '' : `（${p.dispatched}文字を送信済み）`
+  const uncertain = p.uncertain ? `${label(p.uncertain)}${count}の結果は未確認です。` : '途中で止まった入力の記録はありません。'
+  return `${p.steps}手順を${p.dryRun ? '予行しました' : '実行しました'}${last}。次の操作：${p.pending ? label(p.pending) : '画面を確認し直してから決めます'}。${uncertain}今の画面は確認していません。`
+}
+
 function statusText(p, zh) {
+  if (zh === 'ja') return statusTextJapanese(p)
   const label = (name) => labels[name][zh ? 1 : 0]
   const last = p.last ? (zh ? '，最近一步是' : ', last step: ') + label(p.last) : ''
   const next = p.pending ? label(p.pending) : zh ? '待重新检查' : 'needs a fresh check'
@@ -124,21 +139,29 @@ function statusText(p, zh) {
 
 const explanations = {
   interrupted: ['An input was interrupted. Its effect is unknown, so repeating it could duplicate the action.',
-    '输入中途被打断，无法确认是否生效，重试可能造成重复操作。'],
+    '输入中途被打断，无法确认是否生效，重试可能造成重复操作。',
+    '入力が途中で止まり、反映されたか分かりません。もう一度行うと、同じ操作が重なるおそれがあります。'],
   checkpoint: ['The task reached a progress checkpoint and needs your confirmation before continuing.',
-    '任务已到达进度检查点，需要你确认后才能继续。'],
+    '任务已到达进度检查点，需要你确认后才能继续。',
+    '作業が途中の確認地点に着きました。続けるには確認が必要です。'],
   draftReview: ['The proposed send would deliver the draft. It was paused before dispatch. A question cannot approve it.',
-    '这一步原本要发出草稿，已在发送前暂停。提问不会授权发送。'],
+    '这一步原本要发出草稿，已在发送前暂停。提问不会授权发送。',
+    '次は下書きを送信する操作でしたが、送信前に止めました。質問しただけで送信されることはありません。'],
   review: ['The next step was waiting for approval. Pausing cancelled that request. The target has not been rechecked.',
-    '下一步需要你确认。暂停时已撤销这次审批，尚未重新核实目标。'],
+    '下一步需要你确认。暂停时已撤销这次审批，尚未重新核实目标。',
+    '次の操作は承認待ちでした。一時停止したため、その承認は取り消しました。操作の対象はまだ確認し直していません。'],
   planning: ['Planning was interrupted. The unfinished plan was cancelled, and the task remains paused.',
-    '规划下一步时被打断，未完成的计划已取消，任务仍然暂停。'],
+    '规划下一步时被打断，未完成的计划已取消，任务仍然暂停。',
+    '次の操作を考えている途中で止まりました。途中の計画は取り消し、作業は一時停止したままです。'],
   pending: ['The next step was proposed but paused before dispatch. I cannot verify the intended target from the action alone.',
-    '下一步只是候选操作，执行前已经暂停。仅凭动作记录无法核实目标。'],
+    '下一步只是候选操作，执行前已经暂停。仅凭动作记录无法核实目标。',
+    '次の操作は候補の段階で、実行前に止めました。操作の記録だけでは、対象が正しいか確認できません。'],
   screen: ['I have not inspected the current screen and cannot confirm what is visible.',
-    '我没有查看当前屏幕，无法确认现在显示的内容。'],
+    '我没有查看当前屏幕，无法确认现在显示的内容。',
+    '今の画面はまだ見ていないため、何が表示されているか分かりません。'],
   unknown: ['The task is paused. There is no recorded reason for that decision.',
-    '任务已暂停。记录里没有足够证据说明该决定的原因。'],
+    '任务已暂停。记录里没有足够证据说明该决定的原因。',
+    '作業は一時停止中です。そう判断した理由は記録に残っていません。'],
 }
 
 // A host can select a grounded explanation, never supply arbitrary narration.
@@ -168,12 +191,14 @@ export async function explain(provider, progress, signal, zh) {
     } else reason = result
     if (!reasons.includes(reason)) throw Error()
   }
-  return explanations[reason][zh ? 1 : 0]
+  return explanations[reason][column(zh)]
 }
 
 export function localReply(kind, progress, zh, canRevise) {
   if (kind === 'status') return statusText(progress, zh)
-  if (kind === 'screen') return explanations.screen[zh ? 1 : 0]
+  if (kind === 'screen') return explanations.screen[column(zh)]
+  if (zh === 'ja')
+    return canRevise ? '進み具合の確認、再開、修正、停止のどれにしますか？' : '進み具合の確認と停止のどちらにしますか？'
   if (canRevise) return zh ? '你想询问进度、继续、修改还是停止任务？' : 'Ask about progress, resume, revise or stop?'
   return zh ? '你想询问进度还是停止任务？' : 'Ask about progress or stop the task?'
 }

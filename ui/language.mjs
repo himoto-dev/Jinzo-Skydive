@@ -1,3 +1,4 @@
+import { ja, jaMessages } from './ja.mjs'
 import { ptBR } from './pt-br.mjs'
 
 const requested =
@@ -6,27 +7,46 @@ const requested =
   globalThis.navigator?.language ||
   'en'
 const normalized = String(requested || '').toLowerCase()
-export const lang = ['zh', 'es', 'pt'].find((code) => normalized.startsWith(code)) ?? 'en'
+export const lang = ['ja', 'zh', 'es', 'pt'].find((code) => normalized.startsWith(code)) ?? 'en'
 export const en = lang !== 'zh'
 export const es = lang === 'es'
+// Japanese and Portuguese are keyed by the English copy.
+const englishKeyed = { ja, pt: ptBR }[lang]
 export const pick = (english, chinese, spanish = english) =>
-  lang === 'zh' ? chinese : lang === 'es' ? spanish : lang === 'pt' ? portuguese(english) : english
+  lang === 'zh' ? chinese : lang === 'es' ? spanish : englishKeyed ? fromEnglish(english) : english
 
 // Some copy reaches pick() already formatted, such as "Step 3" or "Display 2".
-const portuguesePatterns = Object.keys(ptBR)
+const compilePatterns = (copy) => Object.keys(copy)
   .filter((key) => /(?<!\{)\{\w+\}(?!\})/.test(key))
   .map((key) => {
     const source = key
       .replace(/[.*+?^$()|[\]\\]/g, '\\$&')
       .replace(/\{(\w+)\}/g, (_, name) => (name === 'n' ? '(?<n>\\d+)' : `(?<${name}>.*?)`))
-    return [new RegExp('^' + source + '$', 's'), ptBR[key]]
+    return [new RegExp('^' + source + '$', 's'), copy[key]]
   })
+const keyedPatterns = compilePatterns(englishKeyed ?? {})
+const messagePatterns = compilePatterns(lang === 'ja' ? jaMessages : {})
 
-function portuguese(english) {
-  if (Object.hasOwn(ptBR, english)) return ptBR[english]
-  for (const [pattern, translation] of portuguesePatterns) {
+// Runtime messages that have no English copy yet.
+function fromChinese(text) {
+  if (Object.hasOwn(jaMessages, text)) return jaMessages[text]
+  for (const [pattern, translation] of messagePatterns) {
+    const values = pattern.exec(text)?.groups
+    if (values) return translation.replace(/\{(\w+)\}/g, (_, name) => (name === 'label' ? t(values.label) : values[name]))
+  }
+  // Warnings are joined into one line.
+  const parts = text.split?.('；') ?? []
+  if (parts.length > 1) {
+    const translated = parts.map((part) => t(part))
+    if (translated.every((part, i) => part !== parts[i])) return translated.map((part) => part.replace(/。$/, '')).join('。')
+  }
+}
+
+function fromEnglish(english) {
+  if (Object.hasOwn(englishKeyed, english)) return englishKeyed[english]
+  for (const [pattern, translation] of keyedPatterns) {
     const values = pattern.exec(english)?.groups
-    if (values) return translation.replace(/\{(\w+)\}/g, (_, name) => (name === 'label' ? portuguese(values.label) : values[name]))
+    if (values) return translation.replace(/\{(\w+)\}/g, (_, name) => (name === 'label' ? fromEnglish(values.label) : values[name]))
   }
   return english
 }
@@ -2064,7 +2084,7 @@ const fieldLabels = {
   消息内容: ['Message text', 'Texto del mensaje'],
 }
 
-// English for English and Portuguese (ui/pt-br.mjs translates it), Spanish otherwise. Unknown labels return undefined.
+// English for English, Japanese and Portuguese (ui/ja.mjs and ui/pt-br.mjs translate it), Spanish otherwise. Unknown labels return undefined.
 function fieldLabel(label) {
   const es = lang === 'es' ? 1 : 0
   const step = /^第 (\d+) 步(.+)$/.exec(label)
@@ -2081,7 +2101,7 @@ function fieldLabel(label) {
 }
 
 // Messages built at runtime: [pattern, English, Spanish]. {label} is a field name and {reason} is translated text;
-// other values are copied. ui/pt-br.mjs has the Portuguese for each English template.
+// other values are copied. ui/ja.mjs and ui/pt-br.mjs translate each English template.
 const runtimeMessages = [
   [/^第 (?<n>\d+) 步格式无效$/, 'Step {n} has an invalid format.', 'El paso {n} tiene un formato no válido.'],
   [/^第 (?<n>\d+) 步包含禁止落盘的原始敏感字段（(?<key>.+)）$/, 'Step {n} contains raw sensitive data ({key}) that cannot be saved.', 'El paso {n} contiene datos sensibles sin procesar ({key}) que no se pueden guardar.'],
@@ -2196,11 +2216,15 @@ const checkpointStatus = {
 export function t(text) {
   if (typeof text === 'string' && Object.hasOwn(checkpointStatus, text)) return pick(text, ...checkpointStatus[text])
   if (lang === 'zh' || !text) return text
+  if (lang === 'ja' && typeof text === 'string') {
+    const message = fromChinese(text)
+    if (message) return message
+  }
   // Accessibility hints are a reason followed by the same list of local commands.
   for (const hint of [LOCAL_FALLBACK, CONTROL_NUMBERS_HINT]) {
     if (text === hint || !text.endsWith?.(hint)) continue
     const reason = text.slice(0, -hint.length)
-    if (Object.hasOwn(translations, reason)) return t(reason) + ' ' + t(hint)
+    if (Object.hasOwn(translations, reason)) return t(reason) + (lang === 'ja' ? '' : ' ') + t(hint)
   }
   const recheck = /^目标实时复检未通过 (\([a-z0-9_]+\))$/.exec(text)
   if (recheck) return pick('Could not verify the target. Check it before trying again.', text,
@@ -2210,7 +2234,7 @@ export function t(text) {
     const label = numbers[2]
       ? pick(`First ${numbers[1]} controls in reading order`, text, `Primeros ${numbers[1]} controles en orden de lectura`)
       : t('控件编号') + ' (' + numbers[1] + ')'
-    return label + '. ' + pick('Say "click 1" or "mark 1".', text, 'Di «click 1» o «mark 1».')
+    return label + (lang === 'ja' ? '。' : '. ') + pick('Say "click 1" or "mark 1".', text, 'Di «click 1» o «mark 1».')
   }
   const background = /^(后台只读检索|正在后台检索|正在后台加载|正在核验页面内容|正在打开范围内结果页) · (.+)$/.exec(text)
   if (background) return t(background[1]) + ' · ' + background[2]
@@ -2219,9 +2243,9 @@ export function t(text) {
     return translateSpanish(text, english)
   }
   const english = translateEnglish(text)
-  if (lang !== 'pt') return english
+  if (!englishKeyed) return english
   // Unknown text can come from a model, so only copy we translated is matched against patterns.
-  return english === text ? (Object.hasOwn(ptBR, text) ? ptBR[text] : text) : portuguese(english)
+  return english === text ? (Object.hasOwn(englishKeyed, text) ? englishKeyed[text] : text) : fromEnglish(english)
 }
 
 function translateEnglish(text) {
@@ -2280,14 +2304,16 @@ function translateEnglish(text) {
     向下向左滚动: 'Scroll down-left',
     向下向右滚动: 'Scroll down-right',
   }
-  return text.replace(
+  const described = text.replace(
     /^(点击|双击|右击|移动|标注|绘制|拖动|按下|输入|画箭头|等待|滚动|向上向左滚动|向上向右滚动|向下向左滚动|向下向右滚动|向上滚动|向下滚动|向左滚动|向右滚动)(?= |$)/,
-    (v) => (lang === 'pt' ? portuguese(verbs[v]) : verbs[v]),
+    (v) => (englishKeyed ? fromEnglish(verbs[v]) : verbs[v]),
   )
+  // Japanese puts the verb last, so label the target instead of joining the words.
+  return lang === 'ja' && described !== text ? described.replace(' ', '：').replace(/“([^”]*)”/g, '「$1」') : described
 }
 
 export function localize() {
-  document.documentElement.lang = { zh: 'zh-CN', es: 'es-419', pt: 'pt-BR' }[lang] ?? 'en'
+  document.documentElement.lang = { ja: 'ja', zh: 'zh-CN', es: 'es-419', pt: 'pt-BR' }[lang] ?? 'en'
   if (lang !== 'zh') {
     const it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     while (it.nextNode()) {
@@ -2300,14 +2326,14 @@ export function localize() {
         el.setAttribute(attr, t(el.getAttribute(attr)))
     }
   }
-  const ariaLabel = { zh: '语言', en: 'Language', es: 'Idioma', pt: 'Idioma' }[lang]
-  const languageNames = { en: 'English', es: 'Español', pt: 'Português', zh: '中文' }
+  const ariaLabel = { ja: '言語', zh: '语言', en: 'Language', es: 'Idioma', pt: 'Idioma' }[lang]
+  const languageNames = { ja: '日本語', en: 'English', es: 'Español', pt: 'Português', zh: '中文' }
   const language = document.getElementById('language')
   language.ariaLabel = ariaLabel
   language.value = lang
   language.onchange = () => {
     const next = language.value
-    if (next === lang || !['en', 'es', 'pt', 'zh'].includes(next)) return
+    if (next === lang || !['ja', 'en', 'es', 'pt', 'zh'].includes(next)) return
     localStorage.setItem('language', next)
     if (window.sky) {
       window.sky.call('reloadLanguage')

@@ -1,4 +1,8 @@
 import { ink } from './ink.mjs'
+import { lang } from './language.mjs'
+
+// The page is shared by every locale. Han characters need the right regional glyphs.
+if (lang === 'ja' && globalThis.document?.documentElement) document.documentElement.lang = 'ja'
 
 let clickTimer = null
 

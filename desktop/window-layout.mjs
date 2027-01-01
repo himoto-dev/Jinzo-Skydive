@@ -4,6 +4,11 @@ import { normalizeAppName } from '../src/fast.mjs'
 import { macAxApi } from './ax-macos.mjs'
 
 const verbs = new Map([
+  ['アプリを開く', 'open'],
+  ['アプリを切り替える', 'switch'],
+  ['左半分', 'left'],
+  ['右半分', 'right'],
+  ['元の配置', 'restore'],
   ['打开应用', 'open'],
   ['切换应用', 'switch'],
   ['左半屏', 'left'],
@@ -15,7 +20,7 @@ export function layoutCommand(text) {
   const match = text
     .trim()
     .match(
-      /^(?:\/app\s+(open|switch|left|right|maximize|restore)\s+|(打开应用|切换应用|左半屏|右半屏|最大化|恢复布局)\s*)(.+)$/i,
+      /^(?:\/app\s+(open|switch|left|right|maximize|restore)\s+|(アプリを開く|アプリを切り替える|左半分|右半分|元の配置|打开应用|切换应用|左半屏|右半屏|最大化|恢复布局)\s*)(.+)$/i,
     )
   if (!match) return null
   const name = match[3].trim()

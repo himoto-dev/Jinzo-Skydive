@@ -8,6 +8,7 @@ import {
 } from './voice-intent.mjs'
 import { joinUtteranceParts } from './ptt.mjs'
 import { expectsLabel } from '../src/local.mjs'
+import { controlJapanese } from '../src/japanese.mjs'
 
 const holdWatchdogMs = 3000
 const offlineWatchdogMs = 20000
@@ -185,7 +186,7 @@ export class SpeechTurns {
         if (recordingIntent(text) === 'uncertain') this.expire()
         return
       }
-      if (!guard.release && !guard.prefix && /^(?:resume|继续)[。.!！]*$/i.test(text.trim())) return
+      if (!guard.release && !guard.prefix && (/^(?:resume|继续)[。.!！]*$/i.test(text.trim()) || controlJapanese(text) === 'resume')) return
       guard.prefix = joinUtteranceParts([guard.prefix, text])
       return
     }

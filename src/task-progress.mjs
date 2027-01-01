@@ -38,10 +38,10 @@ const oppositeKeyPairs = new Map([
   ['pageup', 'pagedown'],
 ])
 const saveControl = /^(?:save\b|保存)/i
-const savedStatus = /\bsaved\b|\breceipt (?:#|[A-Z]+-)?\d+\b|已保存|保存成功/i
-const unsavedStatus = /\b(?:not|never)\s+saved\b|未保存|保存失败/i
+const savedStatus = /\bsaved\b|\breceipt (?:#|[A-Z]+-)?\d+\b|已保存|保存成功|保存(?:しました|されました|済み)/i
+const unsavedStatus = /\b(?:not|never)\s+saved\b|未保存|保存失败|保存(?:されていません|に失敗|できません)/i
 const boundaryLabel =
-  /\b(?:submit|send|save|delete|remove|open|close|next|prev(?:ious)?|back|menu|dropdown|modal|dialog|tab|login|sign\s*in|checkout|pay|confirm|apply|ok)\b|提交|发送|保存|删除|移除|打开|关闭|下一页|上一页|返回|菜单|下拉|弹窗|对话框|标签|登录|支付|确认|应用/i
+  /\b(?:submit|send|save|delete|remove|open|close|next|prev(?:ious)?|back|menu|dropdown|modal|dialog|tab|login|sign\s*in|checkout|pay|confirm|apply|ok)\b|送信|削除|開く|閉じる|次へ|前へ|戻る|メニュー|ダイアログ|タブ|ログイン|支払|購入|注文|確認|確定|適用|承認|公開|提交|发送|保存|删除|移除|打开|关闭|下一页|上一页|返回|菜单|下拉|弹窗|对话框|标签|登录|支付|确认|应用/i
 const batchDisallowedKeys = new Set([
   'enter',
   'escape',

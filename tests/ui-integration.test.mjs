@@ -48,7 +48,7 @@ test('Single-Row Spotlight, / workflow popover, and tab-less 5-item Settings ren
   const browser = await chromium.launch({ executablePath: chrome })
   t.after(() => browser.close())
 
-  for (const locale of ['zh-CN', 'en-US', 'es', 'pt-BR']) {
+  for (const locale of ['zh-CN', 'en-US', 'es', 'pt-BR', 'ja']) {
     const page = await browser.newPage({ viewport: { width: 960, height: 680 }, locale })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))

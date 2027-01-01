@@ -44,6 +44,7 @@ import { browserAddress, quickPlan, withdrawnAddress } from './fast.mjs'
 import { formatFollowUpRevision, validateFollowUpDecision } from './follow-up.mjs'
 import { compactHistoryMilestones, normalizeRevisions } from './context-compaction.mjs'
 import { planLocal, withdrawnCommand as withdrawn } from './local.mjs'
+import { claimedJapanese, controlJapanese, correctionJapanese, isJapanese, newTaskJapanese } from './japanese.mjs'
 
 export const COUNTDOWN_MS = 2500
 export const REVISION_WAIT_MS = 10_000
@@ -202,6 +203,8 @@ function repeatedClickFeedback(task, a, config) {
 }
 
 export function goalCorrection(text) {
+  const japanese = correctionJapanese(text)
+  if (japanese) return (japanese[1] ?? '').trim()
   const marked =
     /^(?:改口\s*[:：,，。…]*\s*|(?:revise|modificar)\s*[:：]\s*|revise the current task\b\s*[:：,]?\s*)([\s\S]*)$/i.exec(text)
   if (marked) return marked[1].trim()
@@ -241,10 +244,11 @@ function keepsInterruptedText(revision) {
   )
 }
 
-export const newTask = /^(?:new task|新任务)\s*[:：]\s*(.+)$/i
+export const newTask = new RegExp(`(?:^(?:new task|新任务)\\s*[:：]\\s*(.+)$)|(?:${newTaskJapanese.source})`, 'i')
+const newTaskGoal = (match) => match?.[1] ?? match?.[2]
 
 function followUpKind(text) {
-  const payload = goalCorrection(text) ?? newTask.exec(text)?.[1] ?? text
+  const payload = goalCorrection(text) ?? newTaskGoal(newTask.exec(text)) ?? text
   if (!payload) return
   const question = questionKind(payload)
   if (question && question !== 'clarify') return question
@@ -324,6 +328,7 @@ function asksForLabel(goal) {
 }
 
 function claimedAction(goal, answer) {
+  if (claimedJapanese(goal, answer)) return true
   const request = goal.trim().replace(/^(?:please |请帮我|请|帮我|麻烦你|por favor[ ,]+)\s*/i, '')
   const result = answer.trim().replace(/^(?:i(?:'ve| have)? |我)/i, '')
   const command =
@@ -1453,7 +1458,7 @@ export class Session {
       this.#clearRevisionTimer()
       task.awaitingRevision = false
     }
-    const zh = /\p{Script=Han}/u.test(text)
+    const zh = isJapanese(String(task.goal) + text) ? 'ja' : /\p{Script=Han}/u.test(text)
     const progress = progressOf(task, this.config.dryRun)
     const show = (answer) => {
       const { awaitingRevision, ...state } = this.state
@@ -1472,7 +1477,7 @@ export class Session {
       answer = await untilAbort(explain(provider, progress, signal, zh), signal)
       signal.throwIfAborted()
     } catch {
-      answer = zh ? '暂时无法解释，任务仍已暂停。' : 'Explanation unavailable. The task is still paused.'
+      answer = zh === 'ja' ? '今は説明できません。作業は一時停止したままです。' : zh ? '暂时无法解释，任务仍已暂停。' : 'Explanation unavailable. The task is still paused.'
     }
     if (this.#answer !== controller) return
     this.#answer = null
@@ -1503,12 +1508,12 @@ export class Session {
     const paused = this.task && this.state.phase === 'paused'
     if (!text || text.length > 2500)
       return paused ? this.#answerPaused('clarify', text) : this.stop('请输入 1 到 2500 个字符')
-    if (/^(停止|停下|取消|stop|cancel)[。.!！]?$/i.test(text)) return this.stop()
+    if (/^(停止|停下|取消|stop|cancel)[。.!！]?$/i.test(text) || controlJapanese(text) === 'stop') return this.stop()
     if (!this.task && !flow) {
       const grid = this.host.gridCommand?.(text)
       if (grid != null) return grid
     }
-    if (paused && /^(继续|resume)[。.!！]?$/i.test(text)) return this.resume()
+    if (paused && (/^(继续|resume)[。.!！]?$/i.test(text) || controlJapanese(text) === 'resume')) return this.resume()
     if (this.task) {
       const kind = followUpKind(text)
       if (kind === 'pause') {
@@ -1536,7 +1541,7 @@ export class Session {
     )
       return this.#answerPaused('clarify', text)
     const draft =
-      paused && /^(?:(?:leave|keep) (?:it|this) as a draft|(?:只|先)?(?:存为|保留为|保存为|留作)草稿)[。.!！]?$/i.test(text)
+      paused && /^(?:(?:leave|keep) (?:it|this) as a draft|(?:只|先)?(?:存为|保留为|保存为|留作)草稿|下書き(?:として|に)保存(?:して)?|下書きのままに(?:して|しておいて))[。.!！]?$/i.test(text)
     let correction = this.config.reviseGoal
       ? (goalCorrection(text) ?? (draft || (!paused && route === 'revise') || awaitingRevision ? text : undefined))
       : undefined
@@ -1546,7 +1551,7 @@ export class Session {
         (!voice && options.replacePaused === true)) &&
       !prev?.awaitingRevision
     if (paused && correction === undefined) {
-      if (replacement) text = replacement[1]
+      if (replacement) text = newTaskGoal(replacement)
       else if (!directReplace && decision?.choice !== 'switch') {
         if (decision) {
           if (!this.state.canRevise || !this.config.reviseGoal || !canReviseTask(prev))

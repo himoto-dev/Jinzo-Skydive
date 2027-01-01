@@ -1,4 +1,5 @@
 import { action } from './actions.mjs'
+import { conditionalJapanese, fromJapanese, fromJapaneseOpen } from './japanese.mjs'
 import { declined, parseControlNumberCommand, shortcut, withdrawn } from './local.mjs'
 
 // Exact shortcuts only. The broad offline grammar must not swallow
@@ -19,7 +20,7 @@ const englishAddress = /^(?:please\s+)?open\s+(.+?)(?:\s+in\s+((?:Microsoft\s+)?
 const delimiter = /[^a-z0-9._~:/?#\[\]@&=+%$*-]/i
 
 function addressRequest(text) {
-  const command = text.trim().replace(/[。！]$/, '')
+  const command = (fromJapaneseOpen(text) ?? text).trim().replace(/[。！]$/, '')
   const chinese = chineseAddress.exec(command)
   const english = chinese ? null : englishAddress.exec(command)
   const address = chinese?.[2] ?? english?.[1] ?? ''
@@ -55,6 +56,8 @@ export const SAFE_SITE_ALIASES = Object.freeze({
   x: 'https://x.com/',
   twitter: 'https://x.com/',
   chatgpt: 'https://chatgpt.com/',
+  グーグル: 'https://www.google.com/',
+  ユーチューブ: 'https://www.youtube.com/',
 })
 
 export function browserAddress(text) {
@@ -138,6 +141,28 @@ export const SAFE_APP_ALIASES = Object.freeze({
   腾讯会议: Object.freeze(['tencent meeting', 'voov meeting']),
   qq: Object.freeze(['qq']),
   记事本: Object.freeze(['notepad']),
+  メモ帳: Object.freeze(['notepad']),
+  電卓: Object.freeze(['calculator']),
+  クローム: Object.freeze(['google chrome']),
+  エクスプローラー: Object.freeze(['file explorer']),
+  ペイント: Object.freeze(['paint']),
+  コマンドプロンプト: Object.freeze(['command prompt']),
+  タスクマネージャー: Object.freeze(['task manager']),
+  コントロールパネル: Object.freeze(['control panel']),
+  エッジ: Object.freeze(['microsoft edge']),
+  ファイアフォックス: Object.freeze(['firefox', 'mozilla firefox']),
+  ワード: Object.freeze(['microsoft word', 'word']),
+  エクセル: Object.freeze(['microsoft excel', 'excel']),
+  パワーポイント: Object.freeze(['microsoft powerpoint', 'powerpoint']),
+  アウトルック: Object.freeze(['microsoft outlook', 'outlook']),
+  チームズ: Object.freeze(['microsoft teams', 'teams']),
+  スラック: Object.freeze(['slack']),
+  ターミナル: Object.freeze(['terminal', 'windows terminal']),
+  カレンダー: Object.freeze(['calendar']),
+  メモ: Object.freeze(['notes']),
+  リマインダー: Object.freeze(['reminders']),
+  設定: Object.freeze(['settings', 'system settings', 'system preferences']),
+  システム設定: Object.freeze(['system settings', 'system preferences']),
 })
 
 const APP_QUOTES_RE = /["'“”‘’「」『』`]/
@@ -171,7 +196,8 @@ export function parseAppCommand(text) {
   if (withdrawn(raw) || declined(raw) || APP_NEGATION_RE.test(raw) || APP_CONDITION_OR_CHAIN_RE.test(raw)) return null
   if (browserAddress(raw)) return null
 
-  const cleaned = raw.replace(/[。.!！]$/, '').trim()
+  if (conditionalJapanese(raw)) return null
+  const cleaned = (fromJapaneseOpen(raw) ?? raw).replace(/[。.!！]$/, '').trim()
   if (!cleaned) return null
 
   let op = null
@@ -242,7 +268,8 @@ export function matchKnownAppEntry(knownApps, query) {
 
 export function quickPlan(text, cfg, previous, now = performance.now(), knownApps = cfg?.knownApps) {
   if (!cfg.desktop || !['vision', 'local'].includes(cfg.mode)) return null
-  const s = text.trim().replace(/[。.!！]$/, '')
+  const command = withdrawn(text) || conditionalJapanese(text) ? text : (fromJapanese(text) ?? text)
+  const s = command.trim().replace(/[。.!！]$/, '')
   const done = { name: 'done', text: '已完成' }
   const one = (a) => [action(a), done]
   if (more.test(s)) {
@@ -257,7 +284,7 @@ export function quickPlan(text, cfg, previous, now = performance.now(), knownApp
     return null
   }
   if (cfg.quick === false) return null
-  const find = cfg.mode === 'vision' && findQuery.exec(text.trim())
+  const find = cfg.mode === 'vision' && findQuery.exec(command.trim())
   if (find) {
     const query = find[1] ?? find[2]
     if (!query.trim() || query.length > 120) throw Error('请提供 1 到 120 个字符的查找内容')

@@ -93,6 +93,7 @@ function normalizeLanguage(language) {
   if (language === true) return 'en'
   if (language === false || language == null) return 'zh'
   const raw = String(language).toLowerCase()
+  if (raw.startsWith('ja')) return 'ja'
   if (raw.startsWith('es')) return 'es'
   if (raw.startsWith('pt')) return 'pt'
   if (raw.startsWith('en')) return 'en'
@@ -101,6 +102,15 @@ function normalizeLanguage(language) {
 
 export function menuLabels(language) {
   const lang = normalizeLanguage(language)
+  if (lang === 'ja') {
+    return {
+      toggleVisible: 'Valen Skydiveを表示／隠す',
+      selectWorkspace: '範囲を選択…',
+      openSettings: '設定…',
+      quit: '終了',
+      tooltip: 'Valen Skydive',
+    }
+  }
   if (lang === 'es') {
     return {
       toggleVisible: 'Mostrar / Ocultar Valen Skydive',
