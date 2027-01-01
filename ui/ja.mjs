@@ -636,7 +636,7 @@ export const ja = {
   "Model": "モデル",
   "Download": "ダウンロード",
   "Allow": "許可",
-  "Turn on Valen Skydive in System Settings. Restart the app if prompted.": "システム設定でValen Skydiveをオンにしてください。求められたらアプリを再起動します。",
+  "Turn on Valen Skydive in System Settings. Restart the app if prompted.": "システム設定の一覧で「Valen Skydive」（または「Open Skydive」）をオンにしてください。求められたらアプリを再起動します。",
   "Hide": "隠す",
   "Back": "戻る",
   "Tools": "ツール",
@@ -651,7 +651,7 @@ export const ja = {
   "Enter a valid model ID.": "有効なモデルIDを入力してください。",
   "Choose a valid Codex reasoning level.": "Codexの考える深さを正しく選んでください。",
   "Use an HTTPS base URL or HTTP with localhost or a private IP address.": "接続先URLはHTTPSにしてください。HTTPを使えるのは、localhostか社内などのプライベートIPアドレスだけです。",
-  "Secure storage is unavailable.": "安全な保存場所を利用できません。",
+  "Secure storage is unavailable.": "接続の保存場所を開けません。キーチェーンなどの確認が出たら許可してください。直らないときは、接続をもう一度入力してください。",
   "Could not update the saved connection.": "保存した接続を更新できませんでした。",
   "Observe": "画面を確認",
   "Click": "クリック",
@@ -1076,7 +1076,7 @@ export const ja = {
   "Verify this input locally so interrupted tasks can resume": "この入力をこのPC内で確認し、中断した作業を再開できるようにします",
   "Enter API Base": "接続先URLを入力",
   "Update & restart": "更新して再起動",
-  "Could not request access. Open System Settings → Privacy & Security to enable Valen Skydive.": "許可を求められませんでした。「システム設定」→「プライバシーとセキュリティ」を開き、Valen Skydiveをオンにしてください。",
+  "Could not request access. Open System Settings → Privacy & Security to enable Valen Skydive.": "許可を求められませんでした。「システム設定」→「プライバシーとセキュリティ」を開き、「Valen Skydive」（または「Open Skydive」）をオンにしてください。",
   "Enter a valid local endpoint first.": "先に有効なローカルの接続先を入力してください。",
   "Enter a valid API Base URL first before confirming this key.": "このキーを確認する前に、正しい接続先URLを入力してください。",
   "Waiting for CLI sign-in…": "CLIのサインインを待っています…",
@@ -1218,6 +1218,7 @@ export const ja = {
 // 処理側が中国語で出す文のうち、英語訳がないもの。上流の表に頼らず、ここで直接訳す。
 // {n}・{m} は数字、{label} はもう一度訳す部分、そのほかはそのまま差し込む部分。
 export const jaMessages = {
+  "登录会更新本机 Codex 的共享账号，可能影响终端和其他应用。如果原有 Codex 配置无法使用，则只登录本应用。继续登录吗？": "ログインすると、このパソコンで共有しているCodexのアカウントが変わります。ターミナルやほかのアプリにも影響することがあります。元のCodexの設定を使えないときは、このアプリだけでログインします。続けますか？",
   "向下向右滚动": "右下にスクロール",
   "向下向左滚动": "左下にスクロール",
   "向上向右滚动": "右上にスクロール",

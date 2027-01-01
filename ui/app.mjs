@@ -240,7 +240,7 @@ const pttController = createPttController({
       onUnmuted: (h) => void call('micState', { event: 'unmuted', ...h }).catch(() => {}),
     }),
   endMic,
-  onError: (err) => report(err),
+  onError: micError,
   onStateChange(next) {
     pttState = next
     refresh()
@@ -380,7 +380,7 @@ async function deleteWorkflowById(id) {
       else renderSlashWorkflowList()
     }
   } catch (e) {
-    report(e)
+    sideReport(e)
   }
 }
 
@@ -495,7 +495,7 @@ async function openSaveLastWorkflowPopover() {
     $('wfName').focus()
     $('wfName').select()
   } catch (e) {
-    report(e)
+    sideReport(e)
   }
 }
 
@@ -523,6 +523,8 @@ $('wfSaveConfirm').onclick = async () => {
   }
 }
 $('wfName').addEventListener('keydown', (e) => {
+  // Enter that confirms a Japanese conversion is not meant to save.
+  if (e.isComposing) return
   if (e.key === 'Enter') {
     e.preventDefault()
     $('wfSaveConfirm').click()
@@ -905,6 +907,21 @@ function render(state = { phase: 'idle' }) {
 
 function report(e) {
   render({ phase: 'error', text: e?.message || String(e) })
+}
+
+// A microphone or settings error must not hide the buttons of a task that is still running.
+function sideReport(e) {
+  if (!['running', 'thinking', 'paused', 'review'].includes(phase)) return report(e)
+  $('status').textContent = t(e?.message || String(e))
+}
+
+const micErrors = {
+  NotAllowedError: '请允许使用麦克风并重试',
+  NotFoundError: '无法使用麦克风，请检查设备连接后重试。',
+  NotReadableError: '无法使用麦克风，请检查设备连接后重试。',
+}
+function micError(e) {
+  sideReport(micErrors[e?.name] || e?.message || '麦克风打开失败')
 }
 
 function resolveFallbackLaunchStep(preferredStep) {
@@ -1405,8 +1422,7 @@ async function listen() {
     }
   } catch (e) {
     await call('mic', false).catch(() => {})
-    const message = e.name === 'NotAllowedError' ? '请允许使用麦克风并重试' : e.message
-    report(message)
+    micError(e)
   } finally {
     $('mic').disabled = false
     refresh()
@@ -1475,7 +1491,7 @@ function event(op, data) {
           endMic()
           const reason = e?.name === 'NotAllowedError' ? 'mic-permission-denied' : 'mic-error'
           void call('globalPttEvent', { action: 'mic-error', pttId, reason }).catch(() => {})
-          report(e?.name === 'NotAllowedError' ? '请允许使用麦克风并重试' : e?.message || '麦克风打开失败')
+          micError(e)
         })
       break
     }
@@ -1488,6 +1504,7 @@ function event(op, data) {
       } else if (globalPttState === 'idle') {
         activeGlobalPttId = null
         endListening({ keepRetryHint: data?.reason === 'committed' })
+        if (data?.reason === 'start-error') micError(data.error)
       }
       refresh()
       break
@@ -1501,7 +1518,7 @@ function event(op, data) {
         'capture-blocked': '应用已暂停，请先唤出窗口后再使用语音',
       }
       const message = blockedMessages[data?.reason]
-      if (message) report(message)
+      if (message) sideReport(message)
       break
     }
     case 'shortcutsUpdated':
@@ -2629,7 +2646,7 @@ if (native) {
       if ('voiceSource' in (updated ?? {})) caps.voiceSource = updated.voiceSource
       voiceState = caps.voice ? 'ready' : 'idle'
     } catch (e) {
-      report(e)
+      sideReport(e)
     } finally {
       refreshVoice()
       refresh()

@@ -193,3 +193,31 @@ test('トレイのメニューは4行とも日本語', () => {
     ['Valen Skydiveを表示／隠す', '範囲を選択…', '設定…', '終了'],
   )
 })
+
+// 画面に出る文を機械で洗い出し、訳し忘れを見つける。
+test('画面、処理、本体のどの文も、中国語のまま出ない', async () => {
+  const { readdirSync } = await import('node:fs')
+  await withLanguage({ search: '?lang=ja' }, ({ t }) => {
+    const left = []
+    for (const dir of ['ui', 'src', 'desktop']) {
+      for (const file of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((name) => name.endsWith('.mjs'))) {
+        if (['language.mjs', 'ja.mjs', 'pt-br.mjs'].includes(file)) continue
+        const source = readFileSync(new URL(`../${dir}/${file}`, import.meta.url), 'utf8')
+        // 文の全体が1つの文字列になっているものだけ。数字などをつなぐ文は下で確かめる。
+        for (const [, , text] of source.matchAll(/(?:\bt|Error|[rR]eport|fault)\(\s*(['"`])((?:(?!\1)[^\\\n])*[\u4e00-\u9fff](?:(?!\1)[^\\\n])*)\1\s*[,)]/g))
+          if (!text.includes('${') && simplified.test(t(text))) left.push(`${dir}/${file}: ${text}`)
+      }
+    }
+    assert.deepEqual([...new Set(left)], [])
+    for (const text of [
+      'Anthropic 请求失败 (HTTP 401)，请检查密钥、权限和额度',
+      'DeepSeek 请求失败 (HTTP 401)，请检查密钥、权限和额度',
+      'Gemini 请求失败 (HTTP 401)，请检查密钥、权限和额度',
+      '模型请求失败 (HTTP 401)，请检查模型名称、权限和额度',
+      '无法打开应用：Notepad',
+      '当前会话不支持全局按键物理状态检测：x11',
+      '目标实时复检未通过 (moved)',
+      '无法估算 · /budget calls N / $1 · 3 calls',
+    ]) assert.doesNotMatch(t(text), simplified, text)
+  })
+})
