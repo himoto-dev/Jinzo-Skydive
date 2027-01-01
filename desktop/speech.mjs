@@ -4,6 +4,7 @@ export { modelManifest } from './speech-packs.mjs'
 import { voiceDraft } from './voice-intent.mjs'
 import {
   DEFAULT_SPEECH_PACK,
+  HAAS_SPEECH_PACK,
   MULTILINGUAL_SPEECH_PACK,
   QWEN3_ASR_MODEL_NAME,
   QWEN3_ASR_SHA256,
@@ -41,6 +42,7 @@ import {
 
 export {
   DEFAULT_SPEECH_PACK,
+  HAAS_SPEECH_PACK,
   MULTILINGUAL_SPEECH_PACK,
   QWEN3_ASR_MODEL_NAME,
   QWEN3_ASR_SHA256,
@@ -413,6 +415,8 @@ function qwen3ThreadCount() {
   }
 }
 
+const QWEN3_SPOKEN_LANGUAGE = Object.freeze({ zh: 'Chinese', ja: 'Japanese' })
+
 function buildQwen3Config(files) {
   return {
     modelConfig: {
@@ -432,10 +436,16 @@ function buildQwen3Config(files) {
 }
 
 export class Qwen3Speech {
+  static pack = QWEN3_SPEECH_PACK
+  static engine = 'qwen3'
+  static missing = '缺少高精度离线语音包 (Qwen3-ASR)，请在设置中下载'
+  static buildConfig = buildQwen3Config
+
   constructor(dir, onText, speed = 'normal', options = {}) {
-    const resolvedDir = dir || resolveVoiceDir({ pack: QWEN3_SPEECH_PACK })
-    const files = options.files ?? (resolvedDir ? qwen3ModelFiles(resolvedDir, { vadPath: options.vadPath }) : undefined)
-    if (!files) throw Error('缺少高精度离线语音包 (Qwen3-ASR)，请在设置中下载')
+    const { pack, engine, missing, buildConfig } = new.target
+    const resolvedDir = dir || resolveVoiceDir({ pack })
+    const files = options.files ?? (resolvedDir ? packModelFiles(pack, resolvedDir, { vadPath: options.vadPath }) : undefined)
+    if (!files) throw Error(missing)
     const sherpa = options.sherpa ?? createRequire(import.meta.url)('sherpa-onnx-node')
     this.sherpa = sherpa
     this.files = files
@@ -461,8 +471,8 @@ export class Qwen3Speech {
       },
       30,
     )
-    this.recognizer = new sherpa.OfflineRecognizer(buildQwen3Config(files))
-    this.engine = 'qwen3'
+    this.recognizer = new sherpa.OfflineRecognizer(buildConfig(files))
+    this.engine = engine
   }
 
   setLookahead() {
@@ -474,6 +484,19 @@ export class Qwen3Speech {
     if (next === this.language) return false
     this.language = next
     return true
+  }
+
+  // Setting Chinese ensures Simplified Chinese output while keeping English
+  // code-switching intact. Left on auto, Qwen3 hears a short Japanese command
+  // such as 止めて as Korean or English. Other languages stay on auto to avoid
+  // translation.
+  prepareStream(stream) {
+    const spoken = QWEN3_SPOKEN_LANGUAGE[this.language]
+    if (spoken) stream.setOption?.('language', spoken)
+  }
+
+  clean(text) {
+    return cleanWhisperTranscript(text)
   }
 
   reset() {
@@ -499,13 +522,11 @@ export class Qwen3Speech {
           continue
         }
         const stream = this.recognizer.createStream()
-        // Setting Chinese ensures Simplified Chinese output while keeping English
-        // code-switching intact; leave auto for other languages to avoid translation.
-        if (this.language === 'zh') stream.setOption?.('language', 'Chinese')
+        this.prepareStream(stream)
         stream.acceptWaveform({ sampleRate: rate, samples: chunk })
         this.recognizer.decode(stream)
         const result = this.recognizer.getResult(stream)
-        const text = cleanWhisperTranscript(result?.text)
+        const text = this.clean(result?.text)
         if (text) this.onText(text, true)
         else this.onUnrecognized?.()
       }
@@ -532,6 +553,50 @@ export class Qwen3Speech {
   }
 }
 
+function buildHaasConfig({ encoder, decoder, joiner, tokens }) {
+  return {
+    featConfig: { sampleRate: rate, featureDim: 80 },
+    modelConfig: {
+      transducer: { encoder, decoder, joiner },
+      tokens,
+      modelType: 'nemo_transducer',
+      numThreads: qwen3ThreadCount(),
+      provider: 'cpu',
+      debug: 0,
+    },
+    decodingMethod: 'greedy_search',
+  }
+}
+
+// A complete request or short answer that the recognizer ended with 、.
+const HAAS_REQUEST_END =
+  /(?<=(?<!そし|につい|に関し|に対し|によっ|にとっ)て|[んい]で|ください|下さい|^(?:はい|いいえ|次へ|キャンセル|ストップ|停止|中止|続行|再開))[、,]$/u
+
+// Japanese-only Haas-ja, segmented by the same VAD as Qwen3-ASR.
+export class HaasSpeech extends Qwen3Speech {
+  static pack = HAAS_SPEECH_PACK
+  static engine = 'haas'
+  static missing = '缺少日语离线语音包 (Haas-ja)，请在设置中下载'
+  static buildConfig = buildHaasConfig
+
+  prepareStream() {}
+
+  // It ends about one command in ten with 、. That reads as "more to come", so
+  // 止めて、 would not stop the task. The 。 keeps a later やめて apart from it.
+  // It also misspells a few app names the same way each time, writes 返信して
+  // (reply) as its homophone 変身して (transform), and puts spaces around Latin
+  // words.
+  clean(text) {
+    return super
+      .clean(text)
+      .replace(HAAS_REQUEST_END, '。')
+      .replace(/(?<![a-z])crome(?![a-z])/giu, 'Chrome')
+      .replace(/(?<![a-z])gith(?:ハブ)?(?![a-z])/giu, 'GitHub')
+      .replace(/(?<=^|[にへ、。])変身(?=して)/gu, '返信')
+      .replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]) (?=[a-z0-9])|(?<=[a-z0-9]) (?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/giu, '')
+  }
+}
+
 export class Speech {
   constructor(dir, onText, speed = 'normal', options = {}) {
     const requestedPack = options?.pack ? normalizeSpeechPackId(options.pack) : null
@@ -541,6 +606,11 @@ export class Speech {
     if (useQwen3) {
       this.impl = new Qwen3Speech(dir, onText, speed, options)
       this.engine = 'qwen3'
+      return
+    }
+    if (requestedPack === HAAS_SPEECH_PACK || (!requestedPack && detected?.engine === 'haas')) {
+      this.impl = new HaasSpeech(dir, onText, speed, options)
+      this.engine = 'haas'
       return
     }
     const useWhisper =

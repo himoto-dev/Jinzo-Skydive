@@ -76,18 +76,18 @@ PKGを先に作り、続けてDMGを作ります。DMGが失敗しても、PKG�
 
 ## 音声パックと取得元
 
-日本語を聞き取れるのは、`multilingual`（Whisper Base、198 MB）と `qwen3`（Qwen3-ASR、838 MB）です。標準の `zh-en`（134 MB）は、中国語と英語だけです。
+日本語を聞き取れるのは、`haas`（Haas-ja v1.5、504 MB、日本語専用）、`qwen3`（Qwen3-ASR、838 MB）、`multilingual`（Whisper Base、198 MB）です。標準の `zh-en`（134 MB）は、中国語と英語だけです。
 
 アプリの設定から入れるほかに、コマンドでも入れられます。終わったら、アプリを起動し直してください。
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Jinzo-Skydive\install-voice.cmd" --pack multilingual
+& "$env:LOCALAPPDATA\Programs\Jinzo-Skydive\install-voice.cmd" --pack haas
 ```
 
 ソースから動かしているときは、次のコマンドを使います。
 
 ```powershell
-node tools/voice-install.mjs --pack multilingual
+node tools/voice-install.mjs --pack haas
 ```
 
 モデルは、ホームフォルダーの `.cache/jinzo-skydive` に入ります。**インターネットにつながらないPCで使うときは、** つながるPCで音声パックを入れ、このフォルダーを同じ場所にコピーします。
@@ -100,10 +100,13 @@ node tools/voice-install.mjs --pack multilingual
 | `SKYDIVE_GITHUB_MIRRORS=<URL>,<URL>` | 自分で信頼する取得元を指定します |
 | `SKYDIVE_MULTILINGUAL_VOICE_URL` | 多言語パックの圧縮ファイルのURLを指定します |
 | `SKYDIVE_QWEN3_VOICE_URL` | Qwen3-ASRの圧縮ファイルのURLを指定します |
+| `SKYDIVE_HAAS_VOICE_URL` | Haas-jaの圧縮ファイルのURLを指定します |
 | `SKYDIVE_VOICE_URL` | 中国語・英語パックの圧縮ファイルのURLを指定します |
 | `SKYDIVE_ASR_DIR` | 展開済みのモデルのフォルダーを使います |
 
-`--with-voice <圧縮ファイルかフォルダー>` を付けてインストーラーを作ると、中国語・英語パックを同梱できます。多言語パックは同梱できません。同梱するときは、[ライセンスの表示](licenses/x-asr-notice.txt)も一緒に配ってください。
+Haas-jaは、入れるときに `decoder.int8.onnx` の末尾へ20バイトを書き足します。今の音声認識の部品（sherpa-onnx 2.0.4）が渡せない「書き起こし方」の既定値です。このため、圧縮ファイルを自分で展開しただけのフォルダーは使えません。上のコマンドで入れてください。
+
+`--with-voice <圧縮ファイルかフォルダー>` を付けてインストーラーを作ると、中国語・英語パックを同梱できます。ほかのパックは同梱できません。同梱するときは、[ライセンスの表示](licenses/x-asr-notice.txt)も一緒に配ってください。
 
 ## 同梱されるもの
 

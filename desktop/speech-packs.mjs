@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import {
   accessSync,
+  appendFileSync,
+  closeSync,
   constants,
   copyFileSync,
   createReadStream,
@@ -11,7 +13,9 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
+  readSync,
   readdirSync,
   realpathSync,
   renameSync,
@@ -29,9 +33,11 @@ import { downloadVoiceArchive, voiceArchiveUrl } from '../tools/voice-download.m
 export const DEFAULT_SPEECH_PACK = 'zh-en'
 export const MULTILINGUAL_SPEECH_PACK = 'multilingual'
 export const QWEN3_SPEECH_PACK = 'qwen3'
+export const HAAS_SPEECH_PACK = 'haas'
 
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const MAX_QWEN3_ARCHIVE_BYTES = 1024 * 1024 * 1024
+const MAX_HAAS_ARCHIVE_BYTES = 640 * 1024 * 1024
 const MAX_VAD_BYTES = 4 * 1024 * 1024
 
 export const modelName =
@@ -54,6 +60,11 @@ export const WHISPER_BASE_SHA256 =
 export const QWEN3_ASR_MODEL_NAME = 'sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25'
 export const QWEN3_ASR_SHA256 =
   '393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96'
+
+// Third Intelligence's Haas-ja v1.5: Japanese only, Apache-2.0.
+export const HAAS_JA_MODEL_NAME = 'sherpa-onnx-nemo-haas-ja-v1.5-int8'
+export const HAAS_JA_SHA256 =
+  'ff57da953278888ce9da4d619ac1ddd1833126a148a00ab0e8093020caf6e4e7'
 
 export const SPEECH_LANGUAGES = Object.freeze(['zh', 'en', 'ja', 'bn', 'hi', 'pl', 'pt', 'auto'])
 
@@ -161,6 +172,21 @@ export const SPEECH_PACKS = Object.freeze({
     languages: Object.freeze(['auto', 'zh', 'en', 'ja', 'hi', 'pl']),
     vad: SILERO_VAD_SPEC,
   }),
+  [HAAS_SPEECH_PACK]: Object.freeze({
+    id: HAAS_SPEECH_PACK,
+    engine: 'haas',
+    streaming: false,
+    default: false,
+    modelName: HAAS_JA_MODEL_NAME,
+    sha256: HAAS_JA_SHA256,
+    url: voiceArchiveUrl(HAAS_JA_MODEL_NAME),
+    sizeBytes: 528699242,
+    maxArchiveBytes: MAX_HAAS_ARCHIVE_BYTES,
+    sizeLabel: '504 MB',
+    license: 'Apache-2.0',
+    languages: Object.freeze(['ja']),
+    vad: SILERO_VAD_SPEC,
+  }),
 })
 
 export const modelManifest = {
@@ -175,6 +201,7 @@ export const voiceHome = join(homedir(), '.cache', 'jinzo-skydive')
 export const defaultModel = join(voiceHome, modelName)
 export const defaultMultilingualModel = join(voiceHome, WHISPER_BASE_MODEL_NAME)
 export const defaultQwen3Model = join(voiceHome, QWEN3_ASR_MODEL_NAME)
+export const defaultHaasModel = join(voiceHome, HAAS_JA_MODEL_NAME)
 const defaultAppRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 
 export function parseSpeechPackId(value) {
@@ -205,6 +232,9 @@ export function parseSpeechPackId(value) {
     ].includes(clean)
   ) {
     return QWEN3_SPEECH_PACK
+  }
+  if (['haas', 'haas-ja', 'haas-ja-v1.5', HAAS_JA_MODEL_NAME.toLowerCase()].includes(clean)) {
+    return HAAS_SPEECH_PACK
   }
   return null
 }
@@ -237,6 +267,10 @@ export function nonEmptyFile(path) {
   return Boolean(info?.isFile() && info.size > 0)
 }
 
+// Haas-ja has the same encoder/decoder/joiner/tokens names as the streaming
+// pack. Only its encoder keeps the weights in a file of their own.
+const isHaasModel = (names) => names.some((name) => /^encoder.*\.weights$/.test(name))
+
 export function zipformerModelFiles(dir = defaultModel, { pinned = false, followDirectory = false } = {}) {
   if (!dir || typeof dir !== 'string') return
   try {
@@ -244,6 +278,7 @@ export function zipformerModelFiles(dir = defaultModel, { pinned = false, follow
     if (followDirectory && info?.isSymbolicLink()) dir = realpathSync(dir)
     else if (!info?.isDirectory()) return
     const names = pinned ? Object.keys(modelManifest) : readdirSync(dir)
+    if (isHaasModel(names)) return
     const files = { tokens: join(dir, 'tokens.txt') }
     for (const component of ['encoder', 'decoder', 'joiner']) {
       const match = names.find((s) => s.startsWith(component) && s.endsWith('.onnx'))
@@ -276,6 +311,7 @@ function findWhisperFiles(dir, vadPath) {
   const dirInfo = lstatSync(dir, { throwIfNoEntry: false })
   if (!dirInfo?.isDirectory()) return
   const names = readdirSync(dir)
+  if (isHaasModel(names)) return
   const matchesRole = (name, role) => {
     const lower = name.toLowerCase()
     return lower.includes(role) && lower.endsWith('.onnx') && !lower.includes('silero') && !lower.includes('vad')
@@ -358,10 +394,59 @@ function findQwen3Files(dir, vadPath, followDirectory = false) {
   return files
 }
 
+// The v1.5 decoder asks for a `mode` (0 = verbatim) on every step, which
+// sherpa-onnx 2.0.4 does not pass. A protobuf message may be continued at its
+// end, so these bytes add `mode = 0` to the graph as a default value. A later
+// sherpa-onnx that passes `mode` itself simply overrides it.
+const HAAS_VERBATIM_MODE = Buffer.from('3a122a100801100642046d6f64654a0400000000', 'hex')
+const HAAS_DECODER = 'decoder.int8.onnx'
+
+function hasVerbatimMode(file) {
+  const { size } = lstatSync(file)
+  if (size < HAAS_VERBATIM_MODE.length) return false
+  const tail = Buffer.alloc(HAAS_VERBATIM_MODE.length)
+  const handle = openSync(file, 'r')
+  try {
+    readSync(handle, tail, 0, tail.length, size - tail.length)
+  } finally {
+    closeSync(handle)
+  }
+  return tail.equals(HAAS_VERBATIM_MODE)
+}
+
+export function prepareHaasModel(dir) {
+  const decoder = join(dir, HAAS_DECODER)
+  if (!nonEmptyFile(decoder)) throw Error('语音包缺少必要文件')
+  if (!hasVerbatimMode(decoder)) appendFileSync(decoder, HAAS_VERBATIM_MODE)
+}
+
+export function haasModelFiles(dir = defaultHaasModel, { vadPath, followDirectory = false } = {}) {
+  if (!dir || typeof dir !== 'string') return
+  try {
+    const info = lstatSync(dir, { throwIfNoEntry: false })
+    if (followDirectory && info?.isSymbolicLink()) dir = realpathSync(dir)
+    else if (!info?.isDirectory()) return
+    const files = {
+      encoder: join(dir, 'encoder.int8.onnx'),
+      decoder: join(dir, HAAS_DECODER),
+      joiner: join(dir, 'joiner.int8.onnx'),
+      tokens: join(dir, 'tokens.txt'),
+      vad: [vadPath?.trim(), join(dir, SILERO_VAD_FILE), join(dirname(dir), SILERO_VAD_FILE)]
+        .filter(Boolean)
+        .find(nonEmptyFile),
+    }
+    if (!files.vad || ![...Object.values(files), join(dir, 'encoder.int8.weights')].every(nonEmptyFile)) return
+    return hasVerbatimMode(files.decoder) ? files : undefined
+  } catch (error) {
+    if (!error.code) throw error
+  }
+}
+
 export function packModelFiles(packId = DEFAULT_SPEECH_PACK, dir, options = {}) {
   const pack = getSpeechPack(packId)
   if (pack.engine === 'whisper') return whisperModelFiles(dir ?? defaultMultilingualModel, options)
   if (pack.engine === 'qwen3') return qwen3ModelFiles(dir ?? defaultQwen3Model, options)
+  if (pack.engine === 'haas') return haasModelFiles(dir ?? defaultHaasModel, options)
   return zipformerModelFiles(dir ?? defaultModel, options)
 }
 
@@ -370,6 +455,8 @@ export function detectVoiceFiles(dir, options = {}) {
   if (zipformer) return { pack: DEFAULT_SPEECH_PACK, engine: 'zipformer', files: zipformer }
   const qwen3 = qwen3ModelFiles(dir, options)
   if (qwen3) return { pack: QWEN3_SPEECH_PACK, engine: 'qwen3', files: qwen3 }
+  const haas = haasModelFiles(dir, options)
+  if (haas) return { pack: HAAS_SPEECH_PACK, engine: 'haas', files: haas }
   const whisper = whisperModelFiles(dir, options)
   if (whisper) return { pack: MULTILINGUAL_SPEECH_PACK, engine: 'whisper', files: whisper }
   return null
@@ -473,7 +560,11 @@ export function resolveVoice(input = {}) {
         ? env.SKYDIVE_ASR_DIR.trim()
         : ''
   if (explicit) {
-    return resolveVoicePack(QWEN3_SPEECH_PACK, opts) ?? resolveVoicePack(MULTILINGUAL_SPEECH_PACK, opts)
+    return (
+      resolveVoicePack(QWEN3_SPEECH_PACK, opts) ??
+      resolveVoicePack(HAAS_SPEECH_PACK, opts) ??
+      resolveVoicePack(MULTILINGUAL_SPEECH_PACK, opts)
+    )
   }
   return null
 }
@@ -508,7 +599,13 @@ export function resolveSpeechSelection({ pack, language = 'zh', packs = {} } = {
   const requiresMultilingual = languageRequiresMultilingual(normalizedLang)
   const installed = (id) => Boolean(packs?.[id]?.installed ?? packs?.[id])
   let effectivePack = requestedPack
-  if (requiresMultilingual && !getSpeechPack(requestedPack).languages.includes(normalizedLang)) {
+  if (requestedPack === HAAS_SPEECH_PACK && normalizedLang !== 'ja') {
+    // The Japanese-only pack stays selected for when Japanese is used again.
+    const others = [DEFAULT_SPEECH_PACK, QWEN3_SPEECH_PACK, MULTILINGUAL_SPEECH_PACK].filter((id) =>
+      getSpeechPack(id).languages.includes(normalizedLang),
+    )
+    effectivePack = others.find(installed) ?? (requiresMultilingual ? MULTILINGUAL_SPEECH_PACK : DEFAULT_SPEECH_PACK)
+  } else if (requiresMultilingual && !getSpeechPack(requestedPack).languages.includes(normalizedLang)) {
     effectivePack = MULTILINGUAL_SPEECH_PACK
   } else if (!pack && !installed(effectivePack)) {
     if (installed(DEFAULT_SPEECH_PACK)) effectivePack = DEFAULT_SPEECH_PACK
@@ -555,7 +652,9 @@ function voiceSettings(env, file, packId) {
         ? env.SKYDIVE_VOICE_URL ?? dot.SKYDIVE_VOICE_URL
         : packId === QWEN3_SPEECH_PACK
           ? env.SKYDIVE_QWEN3_VOICE_URL ?? dot.SKYDIVE_QWEN3_VOICE_URL
-          : env.SKYDIVE_MULTILINGUAL_VOICE_URL ?? dot.SKYDIVE_MULTILINGUAL_VOICE_URL,
+          : packId === HAAS_SPEECH_PACK
+            ? env.SKYDIVE_HAAS_VOICE_URL ?? dot.SKYDIVE_HAAS_VOICE_URL
+            : env.SKYDIVE_MULTILINGUAL_VOICE_URL ?? dot.SKYDIVE_MULTILINGUAL_VOICE_URL,
   }
 }
 
@@ -678,7 +777,7 @@ async function resolveVerifiedVad({
   if (vadFile) add(vadFile, true)
   add(join(target, vadSpec.fileName))
   add(join(home, vadSpec.fileName))
-  for (const vadModelName of [WHISPER_BASE_MODEL_NAME, QWEN3_ASR_MODEL_NAME]) {
+  for (const vadModelName of [WHISPER_BASE_MODEL_NAME, QWEN3_ASR_MODEL_NAME, HAAS_JA_MODEL_NAME]) {
     for (const dir of bundledVoiceDirs({ resourcesPath, appRoot, modelName: vadModelName })) {
       add(join(dir, vadSpec.fileName))
     }
@@ -896,6 +995,7 @@ export async function installSpeechPack({
       const targetVadInPack = join(candidateDir, spec.vad.fileName)
       copyFileSync(stagedVad, targetVadInPack)
     }
+    if (spec.engine === 'haas') prepareHaasModel(candidateDir)
 
     if (!validate(candidateDir)) throw Error('语音包缺少必要文件')
 

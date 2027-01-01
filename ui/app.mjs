@@ -91,6 +91,8 @@ let voiceProgress = ''
 let voiceError = ''
 let speechPack = 'zh-en'
 let speechLanguage = ['ja', 'zh'].includes(lang) ? lang : 'en'
+// This pack only understands Japanese.
+for (const option of document.querySelectorAll('option[value="haas"]')) option.hidden = option.disabled = lang !== 'ja'
 let updateState = null
 let lastRenderedState = { phase: 'idle' }
 let statusText = ''
@@ -1818,7 +1820,7 @@ if (native) {
   if (caps.speechLanguage) speechLanguage = caps.speechLanguage
   const savedSpeechPack = localStorage.getItem('speechPack')
   const bootSpeechPack = caps.speechPack || 'zh-en'
-  if (['zh-en', 'multilingual', 'qwen3'].includes(savedSpeechPack)) speechPack = savedSpeechPack
+  if (['zh-en', 'multilingual', 'qwen3', 'haas'].includes(savedSpeechPack)) speechPack = savedSpeechPack
   if (speechPack !== bootSpeechPack) {
     const synced = await call('setSpeechPrefs', { speechPack, speechLanguage })
     if (typeof synced?.voice === 'boolean') caps.voice = synced.voice

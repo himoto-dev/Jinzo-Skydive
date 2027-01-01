@@ -57,7 +57,7 @@ Jinzo-Skydiveは、画面を見て、代わりにマウスとキーボードを�
 
 **3. 入力欄を呼び出して頼みます。** WindowsとMacでは、<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> を押します。最初は、ページが動かない[再読み込みボタンを見つける練習](docs/getting-started.md#first-task)がおすすめです。
 
-声で使うときは、[日本語の音声パック](docs/install.md#optional-speech-pack)（198 MB）を足します。
+声で使うときは、[日本語の音声パック](docs/install.md#optional-speech-pack)（504 MB）を足します。
 
 ## 使う前に確認すること
 

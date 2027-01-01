@@ -377,3 +377,46 @@ test('Qwen3Speech prepends VAD pre-roll and post-roll samples without overlappin
   assert.equal(decodedFirsts[1], 11600)
   assert.equal(decodedLengths[1], 400 + 4000 + 1600)
 })
+
+test('Qwen3Speech tells the model the language is Japanese, so a short command is not heard as Korean or English', (t) => {
+  const dir = makeQwen3Dir(join(tempDir(t), QWEN3_ASR_MODEL_NAME))
+  const languages = []
+  const segments = []
+  const sherpa = {
+    Vad: class {
+      acceptWaveform() {
+        segments.push({ samples: new Float32Array(3200).fill(0.2) })
+      }
+      isEmpty() {
+        return segments.length === 0
+      }
+      front() {
+        return segments[0]
+      }
+      pop() {
+        segments.shift()
+      }
+    },
+    OfflineRecognizer: class {
+      createStream() {
+        const at = languages.push(null) - 1
+        return {
+          setOption(key, value) {
+            if (key === 'language') languages[at] = value
+          },
+          acceptWaveform() {},
+        }
+      }
+      decode() {}
+      getResult() {
+        return { text: '止めて。' }
+      }
+    },
+  }
+  const speech = new Qwen3Speech(dir, () => {}, 'normal', { language: 'ja', sherpa })
+  for (const next of ['ja', 'zh', 'en', 'auto', 'ja']) {
+    speech.setLanguage(next)
+    speech.push(new Float32Array([0.8]))
+  }
+  assert.deepEqual(languages, ['Japanese', 'Chinese', null, null, 'Japanese'])
+})

@@ -92,6 +92,7 @@ import { textPlan } from './text-model.mjs'
 import { executionSettings, nativePlanner as createNativePlanner, supportsAxTree } from './native-route.mjs'
 import {
   DEFAULT_SPEECH_PACK,
+  HAAS_SPEECH_PACK,
   MULTILINGUAL_SPEECH_PACK,
   QWEN3_SPEECH_PACK,
   getSpeechPack,
@@ -2122,9 +2123,11 @@ async function startMic(options = {}) {
     throw Error(
       active.pack === QWEN3_SPEECH_PACK
         ? '请先下载高精度离线语音包 (Qwen3-ASR)'
-        : active.pack === MULTILINGUAL_SPEECH_PACK
-          ? '请先下载多语言离线语音包'
-          : '请先安装离线语音包',
+        : active.pack === HAAS_SPEECH_PACK
+          ? '请先下载日语离线语音包 (Haas-ja)'
+          : active.pack === MULTILINGUAL_SPEECH_PACK
+            ? '请先下载多语言离线语音包'
+            : '请先安装离线语音包',
     )
   }
   audio.claimInput({
