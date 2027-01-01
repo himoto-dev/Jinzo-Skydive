@@ -5,10 +5,14 @@ import { selectModel } from './config.mjs'
 import { ANTHROPIC_URL } from './anthropic.mjs'
 import { isCliProvider, probeCli } from './cli-planner.mjs'
 import {
+  actToolText,
   isDeepSeekVisionModel,
   isDoubaoVisionModel,
   isGlmVisionModel,
   isKimiVisionModel,
+  isMuseGlimmerModel,
+  museGlimmerRequest,
+  withoutActTool,
 } from './chat-vision.mjs'
 import { probeCodex } from './codex-planner.mjs'
 import { extractGeminiText, geminiEndpoint, geminiThinkingConfig } from './gemini-vision.mjs'
@@ -199,7 +203,9 @@ async function checkConnection(config, signal, send, { openai, gemini, customCha
         ? { thinking: { type: 'disabled' }, ...(deepseekChat ? { reasoning_effort: 'none' } : {}) }
         : glmChat
           ? { reasoning_effort: 'none' }
-          : {}),
+          : checkPlan && isMuseGlimmerModel(model)
+            ? museGlimmerRequest
+            : {}),
       messages: [
         ...(checkPlan ? [{ role: 'system', content: plannerInstructions(probeTask) }] : []),
         {
@@ -252,13 +258,14 @@ async function checkConnection(config, signal, send, { openai, gemini, customCha
     const bearer = config.deepseekKey || config.chatKey || config.token
     if (bearer) headers.Authorization = 'Bearer ' + bearer
   }
-  let res = await send(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-    redirect: 'error',
-    signal,
-  })
+  const post = (payload) =>
+    send(endpoint, { method: 'POST', headers, body: JSON.stringify(payload), redirect: 'error', signal })
+  let res = await post(body)
+  if (body.tools && (res.status === 400 || res.status === 422)) {
+    await res.body?.cancel?.()
+    body = withoutActTool(body)
+    res = await post(body)
+  }
   if (
     !res.ok &&
     (res.status === 400 || res.status === 422) &&
@@ -270,13 +277,7 @@ async function checkConnection(config, signal, send, { openai, gemini, customCha
     delete fallback.thinking
     delete fallback.reasoning_effort
     delete fallback.temperature
-    res = await send(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(fallback),
-      redirect: 'error',
-      signal,
-    })
+    res = await post(fallback)
   }
   if (!res.ok) {
     if (isGemini) return await geminiFailure(res)
@@ -324,7 +325,9 @@ async function checkConnection(config, signal, send, { openai, gemini, customCha
       ? imageResult(choice.message?.content)
       : 'invalid'
   }
-  const chatContent = choice?.message?.content
+  const toolText = body.tools ? actToolText(choice?.message) : null
+  if (body.tools && toolText == null && choice?.message?.tool_calls?.length) return 'actionFormat'
+  const chatContent = toolText ?? choice?.message?.content
   const chatText = Array.isArray(chatContent)
     ? chatContent
         .filter((b) => b?.type === 'text' && typeof b.text === 'string')
@@ -332,7 +335,8 @@ async function checkConnection(config, signal, send, { openai, gemini, customCha
         .join('')
     : chatContent
   const completedChat =
-    (choice?.finish_reason === 'stop' || choice?.finish_reason === 'end_turn' || (chatApi && !choice?.finish_reason)) &&
+    (choice?.finish_reason === 'stop' || choice?.finish_reason === 'end_turn' ||
+      (toolText != null && choice?.finish_reason === 'tool_calls') || (chatApi && !choice?.finish_reason)) &&
     nonempty(chatText)
   if (visionChat) {
     if (!completedChat || choice?.message?.refusal) return 'invalid'

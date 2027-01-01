@@ -31,6 +31,76 @@ export function isClaudeVisionModel(model) {
   return /(?:^|\/)claude(?:[-_.]|$)/i.test(name)
 }
 
+export function isMuseGlimmerModel(model) {
+  const name = typeof model === 'string' ? model.trim() : ''
+  return /(?:^|\/)muse[-_.]?glimmer(?:[-_.:]|$)/i.test(name)
+}
+
+// Muse Glimmer likes to say what it is about to do ("Opening the mail.") before
+// the JSON, and vLLM does not enforce response_format for it. Prose next to a
+// command must stay rejected, so take the command from a tool call instead: the
+// sentence then arrives separately. Light thinking was as accurate and faster.
+const actTool = 'act'
+export const museGlimmerRequest = Object.freeze({
+  reasoning_effort: 'low',
+  tools: [
+    {
+      type: 'function',
+      function: {
+        name: actTool,
+        description: 'Perform the next UI actions',
+        parameters: {
+          type: 'object',
+          properties: {
+            actions: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 8,
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  // Light thinking forgets this planner rule unless it is repeated here.
+                  review: {
+                    type: 'string',
+                    description:
+                      'Short reason to ask the person first. Required when the action itself is a sensitive, destructive, ' +
+                      'payment, permission or non-chat external-submission change: for example deleting, discarding a draft, ' +
+                      'publishing, ordering, or granting access. Omit it for every other action.',
+                  },
+                },
+                required: ['name'],
+              },
+            },
+          },
+          required: ['actions'],
+          additionalProperties: false,
+        },
+      },
+    },
+  ],
+  tool_choice: 'required',
+})
+const jsonOnly = 'Output the JSON object only. The first character of your reply must be {.'
+
+// For a server started without tool calls.
+export function withoutActTool({ tools: _tools, tool_choice: _choice, ...body }) {
+  const messages = body.messages.map((message, i) =>
+    i === body.messages.length - 1
+      ? { ...message, content: [...message.content, { type: 'text', text: jsonOnly }] }
+      : message,
+  )
+  return { ...body, messages }
+}
+
+// Exactly one call to the known tool, otherwise nothing.
+export function actToolText(message) {
+  const calls = message?.tool_calls
+  if (!Array.isArray(calls) || calls.length !== 1) return null
+  const { name, arguments: text } = calls[0]?.function ?? {}
+  return name === actTool && typeof text === 'string' ? text : null
+}
+
 export function usesNormalizedChatCoords(model) {
   return isDoubaoVisionModel(model)
 }
@@ -254,6 +324,7 @@ export async function planChatVision(provider, task, image, signal, send = fetch
   const glm = isGlmVisionModel(model)
   const claude = isClaudeVisionModel(model)
   const disableThinking = deepseek || kimi || doubao
+  const useActTool = !format && !task.reviewing && isMuseGlimmerModel(model)
   const { signal: combined, expiresAt } = planDeadline(signal, 45000)
   const bounds = !format && process.env.SKYDIVE_UI_CARD_URL ? await paintBounds(task, url, combined, send) : null
   if ((send === fetch || send?.isConnectionPool) && isLoopbackUrl(url) && process.env.SKYDIVE_WS_HUB)
@@ -270,7 +341,7 @@ export async function planChatVision(provider, task, image, signal, send = fetch
   const canvasRequest = bounds ? { ...JSON.parse(userText), drawingArea: bounds } : null
   const detail = format?.imageDetail ? { detail: format.imageDetail } : {}
   const rawTemp = format?.temperature ?? 0
-  const baseBody = {
+  let baseBody = {
     model,
     // Kimi K2.5/K3/K3.2 strictly rejects arbitrary temperatures (e.g. 0 -> HTTP 400); omit temperature so gateway uses valid model default (0.6 when thinking disabled).
     ...(kimi ? (rawTemp > 0 ? { temperature: 0.6 } : {}) : { temperature: rawTemp }),
@@ -286,7 +357,9 @@ export async function planChatVision(provider, task, image, signal, send = fetch
                 ...(!claude && format.reasoningEffort ? { reasoning_effort: format.reasoningEffort } : {}),
                 response_format: { type: 'json_object' },
               }
-            : {}),
+            : useActTool
+              ? museGlimmerRequest
+              : {}),
     messages: [
       { role: 'system', content: format ? prompt : withScreenshotCoordinates(prompt, task.screenshotSize) },
       ...(format?.turns ?? []).flatMap((turn) => [
@@ -319,7 +392,9 @@ export async function planChatVision(provider, task, image, signal, send = fetch
       ? ['thinking', 'reasoning_effort', 'response_format', 'temperature']
       : format
         ? ['reasoning_effort', 'response_format', 'temperature']
-        : []),
+        : useActTool
+          ? ['reasoning_effort']
+          : []),
   ]
   const optionalParams = optionalParamsList.length ? [...new Set(optionalParamsList)] : undefined
   let retriedCanvas = false
@@ -461,7 +536,8 @@ export async function planChatVision(provider, task, image, signal, send = fetch
     if (!contentFallback.trim()) throw Error('模型没有完成响应')
     return format.decode(contentFallback)
   }
-  let buffered = Boolean(format)
+  // The command is complete only when the whole call has arrived.
+  let buffered = Boolean(format) || useActTool
   let retriedLength = false
   for (;;) {
     let res, data, axContext
@@ -504,8 +580,13 @@ export async function planChatVision(provider, task, image, signal, send = fetch
       throw Error(e.name === 'TimeoutError' ? '模型 45 秒内没有响应' : '模型连接失败，请检查网络和基础地址')
     }
     signal?.throwIfAborted()
+    if (baseBody.tools && (res.status === 400 || res.status === 422)) {
+      baseBody = withoutActTool(baseBody)
+      continue
+    }
     if (!res.ok) throw Error('模型请求失败 (HTTP ' + res.status + ')，请检查模型名称、权限和额度')
     const choice = data?.choices?.[0]
+    const toolText = baseBody.tools ? actToolText(choice?.message) : null
     const rawFinish = choice?.finish_reason
     const finishReason = typeof rawFinish === 'string' ? rawFinish.trim().toLowerCase() : rawFinish
     if (finishReason === 'length' && !choice?.message?.refusal && !retriedLength) {
@@ -516,11 +597,13 @@ export async function planChatVision(provider, task, image, signal, send = fetch
     }
     if (
       choice?.message?.refusal ||
-      (finishReason != null && finishReason !== '' && !['stop', 'end_turn'].includes(finishReason))
+      (finishReason != null && finishReason !== '' && !['stop', 'end_turn'].includes(finishReason) &&
+        !(toolText != null && finishReason === 'tool_calls')) ||
+      (baseBody.tools && toolText == null && choice?.message?.tool_calls?.length)
     ) {
       throw Error('模型没有完成响应')
     }
-    const content = choice?.message?.content
+    const content = toolText ?? choice?.message?.content
     const text = Array.isArray(content)
       ? content
           .filter((c) => c?.type === 'text' && typeof c.text === 'string')
