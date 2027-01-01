@@ -211,3 +211,14 @@ test('key names and numbers are accepted the way the model writes them', async (
   await assert.rejects(send({ name: 'click', x: '', y: '283' }))
   await assert.rejects(send({ name: 'click', x: 'left', y: 283 }))
 })
+
+test('an answer written on several lines is shown, and text to type is still checked', async () => {
+  const ask = async (item) => (await run(() => reply({ tool_calls: [call(JSON.stringify({ actions: [item] }))] }))).actions
+  assert.equal((await ask({ name: 'done', text: 'おすすめの昼ごはん\n1. そば\r\n2. カレー\n\n3. サラダ' }))[0].text, 'おすすめの昼ごはん\n1. そば\n2. カレー\n\n3. サラダ')
+  assert.ok((await ask({ name: 'done', text: 'とても長い答え。'.repeat(200) }))[0].text.endsWith('…'))
+  // 道具を使わず、本文に同じ形で答えることもある。
+  const written = await run(() => reply({ content: JSON.stringify({ actions: [{ name: 'done', text: '1. そば\n2. カレー' }] }) }, 'stop'))
+  assert.equal(written.actions[0].text, '1. そば\n2. カレー')
+  // 打つ文の改行は、送信になることがあるので勝手に直さない。
+  await assert.rejects(ask({ name: 'type', text: '一行目\n二行目' }))
+})

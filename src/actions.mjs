@@ -503,7 +503,8 @@ export function action(input) {
       }
       break
     case 'done':
-      a.text = string(input.text || '已完成', 600)
+      // Only shown to the person, never typed.
+      a.text = string(input.text || '已完成', 600, { multiline: true })
       break
     default:
       throw Error('未知的动作类型')

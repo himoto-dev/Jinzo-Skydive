@@ -100,7 +100,7 @@ test('only a send click or Enter can carry a message review', () => {
   assert.throws(() => action({ name: 'key', key: 'enter', messageReview: { text: 'Draft' } }), /文字为空/)
 })
 
-test('only message drafts accept line breaks and preserve their normalized text for review', () => {
+test('only message drafts and answers accept line breaks and preserve their normalized text for review', () => {
   const draft = '  first\r\n\rsecond\nthird  '
   const text = '  first\n\nsecond\nthird  '
   for (const send of [{ name: 'click', x: 8, y: 4 }, { name: 'key', key: 'enter' }]) {
@@ -118,10 +118,12 @@ test('only message drafts accept line breaks and preserve their normalized text 
   }
   for (const a of [
     { name: 'type', text: draft },
-    { name: 'done', text: draft },
     { name: 'click', x: 1, y: 2, note: draft },
     { name: 'click', x: 1, y: 2, review: draft },
   ]) assert.throws(() => action(a), /控制字符/)
+  // An answer is only shown to the person, and never reaches an app.
+  assert.equal(action({ name: 'done', text: draft }).text, text)
+  for (const bad of ['a\tb', 'a\x00b', 'a\u2028b', 'a'.repeat(601)]) assert.throws(() => action({ name: 'done', text: bad }), /文字为空/)
   const newline = action({ name: 'key', key: 'shift+enter' })
   assert.equal(canAutoRunOrdinary(newline), false)
   assert.equal(canAutoRunTurbo(newline), true)

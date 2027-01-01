@@ -176,6 +176,15 @@ function withUsableFields(text) {
   for (const item of plan.actions) {
     if (!item || typeof item !== 'object') continue
     withPlainValues(item)
+    // An answer is only shown, so tidy it up. Text to type stays as it is for the parser to check.
+    if (item.name === 'done' && typeof item.text === 'string') {
+      const answer = item.text
+        .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+        .replace(/[^\P{Cc}\n]+/gu, ' ')
+        .replace(/\n\s*\n/g, '\n\n')
+        .trim()
+      item.text = answer.length > 600 ? answer.slice(0, 599).replace(/[\uD800-\uDBFF]$/, '') + '…' : answer
+    }
     if (!Object.hasOwn(item, 'note')) continue
     const note = typeof item.note === 'string' ? shortNote(item.note.replace(/[\s\p{Cc}]+/gu, ' ').trim()) : ''
     if (note) item.note = note
@@ -715,7 +724,8 @@ export async function planChatVision(provider, task, image, signal, send = fetch
     if (format) return format.decode(text)
     let actions
     try {
-      actions = parseResult(text, task.controls, axContext, mapCanvas)
+      // Muse Glimmer sometimes writes the same answer as plain text instead of calling the tool.
+      actions = parseResult(useActTool ? withUsableFields(text) : text, task.controls, axContext, mapCanvas)
     } catch (e) {
       if (askAgain()) continue
       throw e
