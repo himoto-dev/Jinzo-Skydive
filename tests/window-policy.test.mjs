@@ -486,3 +486,15 @@ test('macOS darwin capsule drag observer suppresses AppKit height-resize and pro
     watch.dispose()
   }
 })
+
+// Windowsでは、Electronが「floating」の窓を、選ばれるたびにタスクバーのすぐ後ろへ置き直す。
+// 全画面のアプリなどでタスクバーが手前から外れていると、入力欄も一緒に裏へ回り、押すと消えたように見えた。
+test('the Windows panel uses a level that Electron does not move behind the taskbar', async () => {
+  const { panelTopLevel } = await import('../desktop/window-policy.mjs')
+  const behindTaskbar = ['floating', 'torn-off-menu', 'modal-panel', 'main-menu', 'status']
+  assert.equal(behindTaskbar.includes(panelTopLevel('win32')), false)
+  assert.equal(panelTopLevel('darwin'), 'floating')
+  assert.equal(panelTopLevel('linux'), 'floating')
+  const main = await (await import('node:fs/promises')).readFile(new URL('../desktop/main.mjs', import.meta.url), 'utf8')
+  assert.match(main, /win\.setAlwaysOnTop\(true, panelTopLevel\(\)\)/)
+})

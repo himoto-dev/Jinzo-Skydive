@@ -108,6 +108,7 @@ import {
   assertScreenUnlocked,
   createGuideEscape,
   needsGuideEscape,
+  panelTopLevel,
   sameWindowUrl,
   shouldMinimizeOnClose,
   watchCapsuleDrag,
@@ -1695,7 +1696,7 @@ async function chooseRegion(options) {
 function positionPanel(height, display = control?.display ?? screen.getPrimaryDisplay()) {
   const { workArea } = display
   const width = Math.min(FULL_PANEL_WIDTH, workArea.width)
-  win.setAlwaysOnTop(true, 'floating')
+  win.setAlwaysOnTop(true, panelTopLevel())
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   if (capsuleShell) {
     capsuleShell.expandToPanel({ contentHeight: Math.max(FULL_PANEL_MIN_HEIGHT, height), reason: 'enter-desktop' })

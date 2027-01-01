@@ -273,6 +273,13 @@ export function setPanelPosition(win, x, y) {
   }
 }
 
+// On Windows, Electron re-places "floating" windows right behind the taskbar on every
+// activation. When the taskbar itself is not topmost, clicking the panel would drop it
+// behind the user's windows. Levels from "pop-up-menu" up stay topmost.
+export function panelTopLevel(platform = process.platform) {
+  return platform === 'win32' ? 'pop-up-menu' : 'floating'
+}
+
 // On macOS, calling setResizable(false) on a frameless BrowserWindow causes
 // AppKit to expand the window upward by 32 px on the first ScreenCaptureKit
 // desktopCapturer.getSources() call, breaking panel-stability checks in AX
