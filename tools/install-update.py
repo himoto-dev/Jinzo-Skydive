@@ -9,7 +9,7 @@ import sys
 import tempfile
 from urllib.request import urlopen
 
-MANIFEST = "https://github.com/Valen-Team/open-skydive/releases/latest/download/latest.json"
+MANIFEST = "https://github.com/himoto-dev/open-skydive/releases/latest/download/latest.json"
 
 
 def installed_version():

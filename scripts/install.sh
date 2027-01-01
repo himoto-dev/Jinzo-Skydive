@@ -3,7 +3,7 @@
 # Verifies the SHA-256 digest before mounting or extracting.
 set -eu
 
-REPO="${SKYDIVE_REPO:-Valen-Team/open-skydive}"
+REPO="${SKYDIVE_REPO:-himoto-dev/open-skydive}"
 BASE_URL="${SKYDIVE_RELEASE_BASE_URL:-https://github.com/$REPO/releases}"
 MIRROR="${SKYDIVE_GITHUB_MIRROR:-}"
 VERSION="${SKYDIVE_VERSION:-}"

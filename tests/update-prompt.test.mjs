@@ -24,7 +24,7 @@ function fixture(t, overrides = {}) {
   }[key]
   const asset = {
     name,
-    url: 'https://github.com/Valen-Team/open-skydive/releases/download/v0.7.0/' + name,
+    url: 'https://github.com/himoto-dev/open-skydive/releases/download/v0.7.0/' + name,
     sha256: createHash('sha256').update(body).digest('hex'),
   }
   const manifest = { version: '0.7.0', assets: { [key]: asset } }
@@ -229,6 +229,30 @@ test('a changed manifest cannot substitute a different update after consent', as
   }
 })
 
+test('the fork never installs upstream packages and is up to date before its first release', async t => {
+  for (const url of ['https://github.com/Valen-Team/open-skydive/releases/', 'https://github.com/Valen-Team/Valen-Skydive/releases/']) {
+    const { updater, calls, asset } = fixture(t)
+    asset.url = url + 'download/v0.7.0/' + asset.name
+    const state = await updater.check()
+    assert.equal(state.phase, 'error')
+    assert.deepEqual(calls, ['manifest'])
+  }
+
+  const urls = []
+  const { updater } = fixture(t, {
+    async fetchImpl(url) {
+      urls.push(url)
+      if (url.endsWith('/latest.json')) return new Response('', { status: 404 })
+      if (url.endsWith('/latest')) return new Response(null, { status: 302, headers: { location: url.replace(/\/latest$/, '') } })
+      return new Response('<html></html>')
+    },
+  })
+  const state = await updater.check({ notifyOnly: true })
+  assert.equal(state.phase, 'up-to-date')
+  assert.equal(state.automaticOffer, false)
+  assert.ok(urls.every((url) => url.startsWith('https://github.com/himoto-dev/open-skydive/releases')), urls.join())
+})
+
 test('read-only and missing-asset offers only open a trusted release page', async t => {
   for (const missing of [true, false]) {
     const { updater, calls, manifest } = fixture(t, missing ? {} : {
@@ -238,7 +262,7 @@ test('read-only and missing-asset offers only open a trusted release page', asyn
     const state = await updater.check({ notifyOnly: true })
     assert.equal(state.canDownload, false)
     assert.deepEqual(await updater.apply(), {
-      action: 'openExternal', url: 'https://github.com/Valen-Team/Valen-Skydive/releases/tag/v0.7.0',
+      action: 'openExternal', url: 'https://github.com/himoto-dev/open-skydive/releases/tag/v0.7.0',
     })
     assert.deepEqual(calls, ['manifest'])
   }

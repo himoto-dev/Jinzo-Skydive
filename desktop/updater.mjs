@@ -24,9 +24,9 @@ import { basename, dirname, join } from 'node:path'
 
 const DEB_HELPER = '/usr/lib/open-skydive/install-update'
 const PKEXEC = '/usr/bin/pkexec'
-const DEFAULT_REPO = 'Valen-Team/Valen-Skydive'
+// The Japanese fork. Upstream releases have no Japanese copy, so never offer them as updates.
+const DEFAULT_REPO = 'himoto-dev/open-skydive'
 const DEFAULT_BASE_URL = `https://github.com/${DEFAULT_REPO}/releases`
-const LEGACY_BASE_PREFIX = 'https://github.com/valen-team/open-skydive/releases/'
 const VERSION_RE = /^\d+\.\d+\.\d+$/
 const DIGEST_RE = /^[0-9a-f]{64}$/
 const MAX_REDIRECTS = 5
@@ -800,12 +800,7 @@ export function createUpdater({
   }
 
   function trustedPrefix(source, href) {
-    const lower = href.toLowerCase()
-    const baseLower = source.basePrefix.toLowerCase()
-    return (
-      lower.startsWith(baseLower) ||
-      (baseLower === `${DEFAULT_BASE_URL.toLowerCase()}/` && lower.startsWith(LEGACY_BASE_PREFIX))
-    )
+    return href.toLowerCase().startsWith(source.basePrefix.toLowerCase())
   }
 
   function safeReleaseUrl(source, candidate, tag) {
@@ -863,6 +858,9 @@ export function createUpdater({
       read: 'none',
       signal,
     })
+    // GitHub sends /latest back to the release list while nothing has been published.
+    if (finalUrl.href.replace(/\/+$/, '') === source.baseHref)
+      return { version: currentVersion, tag: `v${currentVersion}`, releaseUrl: source.baseHref, asset: null }
     const match = /\/tag\/v(\d+\.\d+\.\d+)\/?$/.exec(finalUrl.pathname)
     if (!match) throw Error('无法解析最新发布版本')
     const version = match[1]
