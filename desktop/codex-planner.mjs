@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { promisify } from 'node:util'
 import manifest from '../package.json' with { type: 'json' }
-import { parseResult } from '../src/actions.mjs'
+import { lookupTopics, parseResult } from '../src/actions.mjs'
 import { isCodexEffort } from '../src/openai-models.mjs'
 import {
   cliEnvironment,
@@ -42,14 +42,14 @@ export const ACTION_OUTPUT_SCHEMA = {
           'name', 'x', 'y', 'x2', 'y2', 'width', 'height', 'shape',
           'points', 'dx', 'dy', 'text', 'key', 'ms', 'color', 'label', 'corner',
           'target', 'observationId', 'expectedEffect', 'note', 'review', 'messageReview',
-          'verifiedStep', 'stepEvidence',
+          'verifiedStep', 'stepEvidence', 'topic', 'item', 'value',
         ],
         properties: {
           name: {
             type: 'string',
             enum: [
               'move', 'click', 'doubleClick', 'rightClick', 'drag', 'scroll',
-              'type', 'key', 'wait', 'movePanel', 'mark', 'arrow', 'draw', 'clear', 'done',
+              'type', 'key', 'wait', 'movePanel', 'mark', 'arrow', 'draw', 'clear', 'lookup', 'setting', 'done',
             ],
           },
           x: { type: ['integer', 'null'] },
@@ -73,6 +73,9 @@ export const ACTION_OUTPUT_SCHEMA = {
           expectedEffect: { type: ['string', 'null'] },
           verifiedStep: { type: ['string', 'null'] },
           stepEvidence: { type: ['string', 'null'] },
+          topic: { type: ['string', 'null'], enum: [...lookupTopics, null] },
+          item: { type: ['string', 'null'] },
+          value: { type: ['string', 'null'] },
           note: { type: ['string', 'null'] },
           review: { type: ['string', 'null'] },
           messageReview: {

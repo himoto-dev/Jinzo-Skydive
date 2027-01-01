@@ -29,6 +29,8 @@ import { VoiceOnset, createStableFinalGate, createVoiceReadiness, micPermissions
 import { createKnownAppIndex, executeKnownAppAction } from './known-apps.mjs'
 import { createModelConnectionPool, createWakeWarmup, resolveSelectedModelEndpoint } from './instant-warmup.mjs'
 import { createSetup } from './setup.mjs'
+import { createAfterTask, createAssistantSettings } from './assistant-settings.mjs'
+import { createSystemInfo } from './system-info.mjs'
 import { probeConnection } from './probe.mjs'
 import { createCodexBootstrapController } from './codex-bootstrap.mjs'
 import {
@@ -587,7 +589,74 @@ const openedWindow = createOpenedWindowFollow({
   switchDisplay: (id) => switchActiveDisplay(id, { reason: 'task-open-follow' }),
 })
 
+const systemInfo = createSystemInfo({
+  systemVersion: () => process.getSystemVersion(),
+  graphics: async () => (await app.getGPUInfo('complete')).auxAttributes?.glRenderer,
+  displays: () =>
+    listDisplays(screen).map(({ primary, bounds, scaleFactor }) => ({
+      width: Math.round(bounds.width * scaleFactor),
+      height: Math.round(bounds.height * scaleFactor),
+      scalePercent: Math.round(scaleFactor * 100),
+      primary,
+    })),
+})
+
+const afterTask = createAfterTask({
+  busy: () => Boolean(session.task || session.controller || selecting || ptt.isActive()),
+  onError: (error) => send('error', error.message),
+})
+
+// Set by modelsControls. The renderer cannot reach it, because the saved key is involved.
+let switchModel = null
+// Null until the page has loaded once. Then it says whether the microphone was on before a reload.
+let listenAfterReload = null
+
+// The desktop session, its mode and the microphone carry over to the new page.
+function reloadInterface() {
+  if (selecting) return
+  listenAfterReload = Boolean(control && mic)
+  if (control) {
+    stopMic('reload', { mute: true })
+  } else {
+    dispose()
+    session.config = { ...defaults }
+  }
+  win.webContents.reload()
+}
+
+const assistantSettings = createAssistantSettings({
+  version: () => app.getVersion(),
+  language: () => updateLanguage,
+  model() {
+    const { model } = selectModel(config, session.config.modelSlot)
+    return { model, server: resolveSelectedModelEndpoint(config, session.config)?.origin }
+  },
+  speech: speechStatus,
+  mode: () => (session.config.guide ? 'guide' : session.config.askPolicy),
+  ui: request,
+  shortcuts: () => shortcutManager.status(),
+  setShortcut: (slot, keys) => shortcutManager.update({ shortcuts: { [slot]: keys } }, { rollbackOnConflict: true }),
+  tray: () => trayController.status(),
+  setTray: (patch) => trayController.setPreferences(patch),
+  checkModel: (model) => switchModel.check(model),
+  useModel: (model) => switchModel.use(model),
+  reload: reloadInterface,
+  afterTask: afterTask.add,
+})
+
+// Finding the installed speech packs takes a moment, so look again only after a setting may have changed.
+const knownFacts = new WeakMap()
+function assistantFacts(task) {
+  const known = knownFacts.get(task.activity)
+  if (known && known.results === task.appResults) return known.facts
+  const facts = assistantSettings.facts()
+  knownFacts.set(task.activity, { results: task.appResults, facts })
+  return facts
+}
+
 const host = {
+  lookup: (topic, signal) => (topic === 'settings' ? assistantSettings.describe(signal) : systemInfo.read(topic)),
+  changeSetting: (item, value, signal) => assistantSettings.change(item, value, signal),
   hasVisibleProgress,
   hasSmallUpdate,
   knownApps: () => knownAppIndex.snapshot(),
@@ -877,7 +946,8 @@ const host = {
       }
       timing(control ? 'screenAndOcr' : 'controls', started)
       const start = performance.now()
-      const actions = await textPlan(provider, { ...task, controls, completion }, labels, signal)
+      const assistant = assistantFacts(task)
+      const actions = await textPlan(provider, { ...task, assistant, controls, completion }, labels, signal)
       timing('inference', start)
       return actions
     }
@@ -891,6 +961,7 @@ const host = {
     const view = {
       ...task,
       axContext: axContext ?? undefined,
+      assistant: assistantFacts(task),
     }
     const actions = await task.streamActions(
       (onStreamAction, generation) => native({ ...view, onStreamAction }, frame, generation),
@@ -1114,6 +1185,7 @@ const session = new Session(host, (state) => {
     else yieldController.cancel('manual-resume')
   }
   if (['review', 'paused', 'done', 'error'].includes(state.phase)) refreshPanelOrder()
+  afterTask.settle()
   const needsEscape = needsGuideEscape(control, session.config)
   guideEscape(needsEscape)
   send('state', state)
@@ -1591,6 +1663,7 @@ async function wakeFromBackground({ expand = true, fromTrayReveal = false } = {}
       } else {
         revealWindow(win, expand ? { app } : {})
       }
+      if (trayController.status().listenAtStart) send('listen')
       return { restored: true }
     } catch (err) {
       dispose()
@@ -2366,14 +2439,20 @@ function windowControls() {
 
   return {
     boot(data) {
+      // Speech follows the interface language, also when it changes after the pack was set.
+      if (!speechPrefsInitialized || data !== updateLanguage) speechLanguage = ['ja', 'zh'].includes(data) ? data : 'en'
       updateLanguage = data
       trayController?.setLanguage(data)
       setAppMenu(data)
-      if (!speechPrefsInitialized) speechLanguage = ['ja', 'zh'].includes(data) ? data : 'en'
       return capabilities()
     },
     uiReady() {
       finishStartupShow()
+      if (control) {
+        send('state', session.state)
+        if (listenAfterReload ?? trayController.status().listenAtStart) send('listen')
+      }
+      listenAfterReload = false
       return true
     },
     macSurface(data) {
@@ -2540,6 +2619,32 @@ function modelsControls() {
     return capabilities()
   }
 
+  const probeReasons = {
+    unavailableModel: 'The server does not have this model. The exact model ID is needed.',
+    visionRequest: 'This model cannot read images.',
+    notVision: 'This model cannot read images.',
+    key: 'The server did not accept the saved API key.',
+    timeout: 'The server did not answer in time.',
+    network: 'The server could not be reached.',
+  }
+  switchModel = {
+    async check(model) {
+      const next = setup.withModel(model)
+      if (!next) return { ok: false, reason: 'The model of this connection can only be changed by the person in Settings.' }
+      const code = await probeConnection(next)
+      if (code !== 'vision') return { ok: false, reason: probeReasons[code] ?? 'The model did not pass the test.' }
+      verifiedLocal = localProbeId(next)
+      return { ok: true }
+    },
+    async use(model) {
+      const next = setup.withModel(model)
+      if (!next) return
+      const listening = mic
+      send('connection', await changeConnection(next, 'saveConnection'))
+      if (listening) send('listen')
+    },
+  }
+
   async function loadVoice(data) {
     if (installing) return await installing
     const mode = typeof data === 'string' ? data : data?.mode
@@ -2569,10 +2674,8 @@ function modelsControls() {
       return await discovering
     },
     reloadLanguage() {
-      if (control || selecting) return
-      dispose()
-      session.config = { ...defaults }
-      win.webContents.reload()
+      if (session.task || session.controller) afterTask.add(reloadInterface)
+      else reloadInterface()
     },
     async codexPrepare(data) {
       if (selecting) throw Error('请先完成屏幕框选')

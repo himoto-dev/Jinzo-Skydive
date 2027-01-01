@@ -37,7 +37,7 @@ import {
 } from './launch.mjs'
 import { isOnboardingDone, readSavedConnectionMeta } from './mac-start.mjs'
 import { openMic, endMic, listMicrophones, watchMicrophones } from './media.mjs'
-import { findMicrophone, micOptions, readMicChoice, saveMicChoice } from './mic-choice.mjs'
+import { findMicrophone, matchMicrophone, micOptions, readMicChoice, saveMicChoice } from './mic-choice.mjs'
 import { createPttController } from './ptt.mjs'
 import { mountYieldNotice } from '../src/yield-policy.mjs'
 import { mountProgressBubble } from './progress-bubble.mjs'
@@ -87,6 +87,7 @@ let partialTranscript = ''
 let launch = null
 let probeVersion = 0
 let installVoice = null
+let applySpeechPack = null
 let voiceState = 'idle'
 let voiceProgress = ''
 let voiceError = ''
@@ -1262,6 +1263,10 @@ function refreshTray() {
   row.hidden = false
   $('openAtLogin').disabled = !tray.openAtLoginSupported
   $('openAtLogin').checked = Boolean(tray.openAtLoginSupported && tray.openAtLogin)
+  $('listenAtStartRow').hidden = false
+  $('listenAtStart').checked = Boolean(tray.listenAtStart)
+  $('listenAtStartNote').hidden = !tray.listenAtStart
+  syncDockLayout()
 }
 
 function currentShortcutsState() {
@@ -1528,6 +1533,41 @@ async function listen() {
   }
 }
 
+// Settings kept in this page that Skydive was asked to read or change.
+async function answerHost({ op, value }) {
+  if (op === 'appSettings') {
+    const found = findMicrophone(microphones, micChoice)
+    const rows = micOptions(microphones)
+    const name = rows.find((row) => row.deviceId === found?.deviceId)?.name
+    return {
+      language: lang,
+      microphone: name ?? (micChoice ? `${micOptions([micChoice])[0].name} (not connected, using the default)` : 'default'),
+      microphones: rows.map((row) => row.name).filter(Boolean),
+    }
+  }
+  if (op === 'applySetting') return applySetting(value)
+  return null
+}
+
+async function applySetting({ item, value }) {
+  if (item === 'language') {
+    localStorage.setItem('language', value)
+    return { ok: true }
+  }
+  if (item === 'speechPack') return applySpeechPack(value)
+  const rows = micOptions(microphones)
+  const wanted = matchMicrophone(rows, value)
+  if (!wanted) return { ok: false, reason: 'Choose one of: ' + ['default', ...rows.map((row) => row.name)].join(', ') }
+  const listening = micOn
+  chooseMic(wanted.deviceId)
+  if (listening) {
+    await call('mic', { action: 'mute' })
+    endListening()
+    await listen()
+  }
+  return { ok: true, value: wanted.name }
+}
+
 function event(op, data) {
   switch (op) {
     case 'state':
@@ -1544,7 +1584,18 @@ function event(op, data) {
       }
       break
     case 'request':
-      native.reply(data.id, null)
+      answerHost(data).then(
+        (answer) => native.reply(data.id, answer),
+        (e) => native.reply(data.id, { error: e.message }),
+      )
+      break
+    case 'listen':
+      if (!micOn && caps.voice) void listen()
+      break
+    case 'connection':
+      caps = data
+      syncSavedConnectionMeta(caps)
+      refreshModels()
       break
     case 'cancel':
       clearVoiceHints()
@@ -2711,16 +2762,18 @@ if (native) {
     }
   })
 
-  $('openAtLogin').onchange = () => {
-    call('setTrayPreferences', { openAtLogin: $('openAtLogin').checked })
-      .then((next) => {
-        if (next) {
-          caps.tray = next
-          refreshTray()
-          launch?.refresh(caps, voiceState)
-        }
-      })
-      .catch(report)
+  for (const id of ['openAtLogin', 'listenAtStart']) {
+    $(id).onchange = () => {
+      call('setTrayPreferences', { [id]: $(id).checked })
+        .then((next) => {
+          if (next) {
+            caps.tray = next
+            refreshTray()
+            launch?.refresh(caps, voiceState)
+          }
+        })
+        .catch(report)
+    }
   }
 
   document.body.dataset.winFocused ??= document.hasFocus() ? 'yes' : 'no'
@@ -2781,14 +2834,39 @@ if (native) {
     $('wizSpeechPack').onchange = () => void syncSpeechPackSelection($('wizSpeechPack').value)
   }
 
-  installVoice = async (mode = 'direct') => {
+  async function useSpeechPack(pack) {
+    const listening = micOn
+    await syncSpeechPackSelection(pack)
+    if (listening && !micOn) await listen()
+  }
+
+  applySpeechPack = async (pack) => {
+    const wanted = caps.speechPacks?.find((item) => item.id === pack)
+    if (!wanted) return { ok: false, reason: 'This speech pack is not available.' }
+    if (pack === 'haas' && lang !== 'ja')
+      return { ok: false, reason: 'Haas-ja only understands Japanese. It needs the Japanese interface.' }
+    if (wanted.installed) {
+      await useSpeechPack(pack)
+      return speechPack === pack ? { ok: true, value: pack } : { ok: false, reason: 'The speech pack could not be selected.' }
+    }
+    if (voiceState === 'loading') return { ok: false, reason: 'Another speech pack is being downloaded.' }
+    if (!caps.canInstallVoice) return { ok: false, reason: 'The speech pack folder of this computer is fixed.' }
+    // The current pack keeps listening until the new one is here.
+    void installVoice('direct', pack).then((info) => {
+      if (info?.speechPacks?.find((item) => item.id === pack)?.installed) return useSpeechPack(pack)
+      if (voiceError) sideReport(voiceError)
+    })
+    return { ok: true, value: pack, note: `Downloading ${wanted.sizeLabel}. Skydive switches to it when the download is done.` }
+  }
+
+  installVoice = async (mode = 'direct', pack = speechPack) => {
     if (voiceState === 'loading') return
     voiceProgress = mode === 'watch' ? caps.voiceDownload : ''
     voiceError = ''
     voiceState = 'loading'
     refreshVoice()
     try {
-      const info = await call('installVoice', { mode, pack: speechPack })
+      const info = await call('installVoice', { mode, pack })
       if (info?.canceled) {
         voiceState = 'idle'
         return info

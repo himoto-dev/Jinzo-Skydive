@@ -65,6 +65,30 @@ test('a custom Chat Completions connection keeps its vision route after restorin
   assert(!JSON.stringify(modelMenu(restored)).includes(draft.token))
 })
 
+test('the connection can switch models without the key leaving the main process', (t) => {
+  const { start } = fixture(t)
+  const setup = start()
+  // Nothing was entered in Settings, so there is no connection to reuse.
+  assert.equal(setup.withModel('other-model'), null)
+  setup.save({ ...proxy, protocol: 'chat' })
+  const restored = start()
+  const next = restored.withModel('other-model')
+  assert.deepEqual(next, {
+    provider: 'proxy', baseUrl: proxy.baseUrl, token: proxy.token, protocol: 'chat', model: 'other-model', persist: true,
+  })
+  restored.save(next)
+  assert.equal(selectModel(start().config, 'chat').model, 'other-model')
+  assert(!JSON.stringify(restored).includes(proxy.token))
+  // A connection for this session only stays that way.
+  restored.save(direct)
+  assert.equal(restored.withModel('gpt-5').persist, false)
+  // DeepSeek has one model.
+  restored.save({ provider: 'deepseek', token: 'deepseek-secret' })
+  assert.equal(restored.withModel('gpt-5'), null)
+  restored.clear()
+  assert.equal(restored.withModel('gpt-5')?.token, proxy.token)
+})
+
 test('only loopback custom Chat Completions can omit the key, including after restore', (t) => {
   const { start } = fixture(t)
   const setup = start()

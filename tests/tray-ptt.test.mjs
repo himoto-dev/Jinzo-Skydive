@@ -215,6 +215,31 @@ test('missing tray or refused OS login registration leaves a visible exit path',
   refused.destroy()
 })
 
+test('listening from the start is off by default, and a login start stays visible when it is on', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'tray-listen-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const app = makeFakeApp({ platform: 'win32' })
+  const win = makeFakeWindow()
+  // Windows passes this argument when it opens the app at login.
+  const options = { app, directory, platform: 'win32', argv: ['--hidden'], hooks: { getWindow: () => win } }
+  const first = createTrayController({ ...options, electron: makeFakeElectron() })
+  assert.equal(first.status().listenAtStart, false)
+  first.setPreferences({ openAtLogin: true })
+  assert.equal(first.shouldStartHidden(), true)
+  const next = first.setPreferences({ listenAtStart: true })
+  assert.equal(next.listenAtStart, true)
+  assert.equal(next.openAtLogin, true)
+  first.destroy()
+  // The microphone never runs while the bar is hidden, so the bar has to be there.
+  const second = createTrayController({ ...options, electron: makeFakeElectron() })
+  assert.equal(second.status().listenAtStart, true)
+  assert.equal(second.shouldStartHidden(), false)
+  assert.equal(second.handleStartupShow().shown, true)
+  assert.equal(second.setPreferences({ listenAtStart: false }).listenAtStart, false)
+  assert.equal(loadTrayPreferences(directory, { platform: 'win32', app }).listenAtStart, false)
+  second.destroy()
+})
+
 test('a failed tray preference write warns that startup preference may revert after restart', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'tray-unsaved-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))

@@ -53,7 +53,11 @@ export const actionRisk = Symbol('Action risk')
 const axRefs = new WeakMap()
 const axContexts = new WeakSet()
 
-export const visibleOnly = new Set(['mark', 'arrow', 'draw', 'clear', 'wait', 'movePanel', 'done'])
+// Questions to Skydive itself and changes of its own settings. Nothing is sent to another app.
+export const appActions = new Set(['lookup', 'setting'])
+export const lookupTopics = new Set(['settings', 'computer', 'processes', 'network'])
+
+export const visibleOnly = new Set(['mark', 'arrow', 'draw', 'clear', 'wait', 'movePanel', 'done', ...appActions])
 export const actionFormatError = '无法识别模型返回的操作指令，请尝试其他模型。'
 const modelOutputErrors = new Set([
   actionFormatError,
@@ -377,7 +381,7 @@ export function isMetadataAction(input) {
 const WRAPPED_NAME_FIELDS = ['action', 'type', 'verb', 'event', 'command']
 const KNOWN_ACTION_NAMES = new Set([
   'move', 'click', 'doubleClick', 'rightClick', 'clear', 'drag', 'arrow', 'draw',
-  'mark', 'scroll', 'type', 'key', 'wait', 'movePanel', 'done',
+  'mark', 'scroll', 'type', 'key', 'wait', 'movePanel', 'done', ...appActions,
 ])
 function namedAction(name, fields) {
   for (const field of Object.keys(fields)) {
@@ -501,6 +505,16 @@ export function action(input) {
         if (typeof input.corner !== 'string' || !panelCorners.has(input.corner)) throw Error('动作格式无效')
         a.corner = input.corner
       }
+      break
+    case 'lookup':
+      if (!lookupTopics.has(input.topic)) throw Error('动作格式无效')
+      a.topic = input.topic
+      break
+    case 'setting':
+      a.item = string(input.item, 40, { nonblank: true })
+      a.value = string(['boolean', 'number'].includes(typeof input.value) ? String(input.value) : input.value, 200, {
+        nonblank: true,
+      })
       break
     case 'done':
       // Only shown to the person, never typed.
@@ -629,6 +643,23 @@ export function toPoint({ x, y }, rect) {
   }
 }
 
+const settingNames = {
+  language: '界面语言',
+  speechPack: '语音识别模型',
+  microphone: '麦克风',
+  toggleShortcut: '唤出快捷键',
+  talkShortcut: '按住说话快捷键',
+  openAtLogin: '开机启动',
+  listenAtStart: '启动后开始聆听',
+  model: '模型',
+}
+const lookupNames = {
+  settings: '查看 Skydive 设置',
+  computer: '查看电脑信息',
+  processes: '查看运行中的应用',
+  network: '查看网络信息',
+}
+
 export function describe(a) {
   if (!a || typeof a !== 'object') return '操作'
   const names = {
@@ -654,6 +685,8 @@ export function describe(a) {
     const corners = { 'top-left': '左上角', 'top-right': '右上角', 'bottom-left': '左下角', 'bottom-right': '右下角' }
     return a.corner ? '移动控制条到' + corners[a.corner] : '移动控制条'
   }
+  if (a.name === 'lookup') return lookupNames[a.topic] ?? '查看信息'
+  if (a.name === 'setting') return '更改设置：' + (settingNames[a.item] ?? a.item) + ' → ' + a.value
   if (a.name === 'app') {
     const verb = a.op === 'switch' ? '切换应用' : '打开应用'
     const target = a.app?.name || a.query || a.label || ''

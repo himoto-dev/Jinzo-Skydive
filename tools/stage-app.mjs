@@ -33,6 +33,7 @@ const sources = {
   desktop: [
     'action-stream.mjs',
     'anthropic.mjs',
+    'assistant-settings.mjs',
     'ax-linux.mjs',
     'ax-macos.mjs',
     'ax-windows.mjs',
@@ -82,6 +83,7 @@ const sources = {
     'speech-worker.mjs',
     'speech.mjs',
     'start.mjs',
+    'system-info.mjs',
     'text-model.mjs',
     'tray.mjs',
     'undo.mjs',

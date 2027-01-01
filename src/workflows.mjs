@@ -586,7 +586,7 @@ export function extractWorkflowDraft(taskRecord, { name, description = '', keepS
 
   for (const item of rawSteps) {
     if (!item || typeof item !== 'object') continue
-    if (item.name === 'done' || item.name === 'movePanel') continue
+    if (['done', 'movePanel', 'lookup', 'setting'].includes(item.name)) continue
     if (!ACTION_NAME_SET.has(item.name)) continue
 
     // Strictly exclude password/credential/protected/secret/base64 steps.

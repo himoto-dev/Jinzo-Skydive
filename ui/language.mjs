@@ -52,6 +52,12 @@ function fromEnglish(english) {
 }
 
 const translations = {
+  "启动后开始聆听": "Listen when Skydive opens",
+  "附近的谈话也可能被当作指令。按 Esc 可随时停止聆听。": "Nearby conversation may be taken as commands. Press Esc at any time to stop listening.",
+  "查看 Skydive 设置": "Check the Skydive settings",
+  "查看电脑信息": "Check this computer",
+  "查看运行中的应用": "Check running apps",
+  "查看网络信息": "Check the network",
   "发送目标": "Destination",
   "摘要内容": "Summary",
   "标题": "Title",
@@ -1001,6 +1007,12 @@ const translations = {
   "请确认刚才的语音指令：可在上方直接输入新指令，或点击右侧继续 / 停止": "Confirm your voice follow-up: type a new command above, or click Resume / Stop.",
 }
 const spanishTranslations = {
+  "Listen when Skydive opens": "Escuchar al abrir Skydive",
+  "Nearby conversation may be taken as commands. Press Esc at any time to stop listening.": "Las conversaciones cercanas pueden tomarse como órdenes. Pulsa Esc en cualquier momento para dejar de escuchar.",
+  "Check the Skydive settings": "Consultar los ajustes de Skydive",
+  "Check this computer": "Consultar los datos del equipo",
+  "Check running apps": "Consultar las apps en ejecución",
+  "Check the network": "Consultar la red",
   "Destination": "Destino",
   "Summary": "Resumen",
   "Title": "Título",
@@ -2195,6 +2207,15 @@ const runtimeMessages = [
   [/^找到多个同名应用「(?<name>.+)」，请先明确具体应用或手动操作$/, 'Several apps are named “{name}”. Say which one, or open it yourself.', 'Hay varias apps llamadas «{name}». Indica cuál o ábrela tú.'],
   [/^系统目录中的目标应用「(?<name>.+)」已变化，请重新确认$/, 'The app “{name}” changed in the system folder. Confirm again.', 'La app «{name}» cambió en la carpeta del sistema. Confirma de nuevo.'],
   [/^无法打开应用：(?<name>.+)$/, 'Could not open {name}.', 'No se pudo abrir {name}.'],
+  [/^更改设置：界面语言 → (?<value>.+)$/, 'Change the interface language: {value}', 'Cambiar el idioma de la interfaz: {value}'],
+  [/^更改设置：语音识别模型 → (?<value>.+)$/, 'Change the speech recognition model: {value}', 'Cambiar el modelo de reconocimiento de voz: {value}'],
+  [/^更改设置：麦克风 → (?<value>.+)$/, 'Change the microphone: {value}', 'Cambiar el micrófono: {value}'],
+  [/^更改设置：唤出快捷键 → (?<value>.+)$/, 'Change the shortcut that shows Skydive: {value}', 'Cambiar el atajo para mostrar Skydive: {value}'],
+  [/^更改设置：按住说话快捷键 → (?<value>.+)$/, 'Change the hold-to-talk shortcut: {value}', 'Cambiar el atajo para hablar: {value}'],
+  [/^更改设置：开机启动 → (?<value>.+)$/, 'Change start at login: {value}', 'Cambiar el inicio automático: {value}'],
+  [/^更改设置：启动后开始聆听 → (?<value>.+)$/, 'Change listening when Skydive opens: {value}', 'Cambiar la escucha al abrir Skydive: {value}'],
+  [/^更改设置：模型 → (?<value>.+)$/, 'Change the model: {value}', 'Cambiar el modelo: {value}'],
+  [/^更改设置：(?<name>.+?) → (?<value>.+)$/, 'Change a setting: {name} → {value}', 'Cambiar un ajuste: {name} → {value}'],
   [/^打开应用：(?<name>.+)$/, 'Open {name}', 'Abrir {name}'],
   [/^切换应用：(?<name>.+)$/, 'Switch to {name}', 'Cambiar a {name}'],
   [/^已打开应用：(?<name>.+)$/, 'Opened {name}', 'Se abrió {name}'],

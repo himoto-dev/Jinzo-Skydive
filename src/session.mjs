@@ -6,6 +6,7 @@
  */
 import {
   action,
+  appActions,
   axTarget,
   canShareTaskApproval,
   createAxContext,
@@ -402,6 +403,7 @@ export function repeatedDrag(history, a, currentFocus) {
 function checkModelStep(task, a, config) {
   if (a.name === 'done') {
     const acted = task.history.some(isInput)
+    const changedSetting = task.history.some((b) => b.name === 'setting' && b.ok)
     if (task.turn && task.verifiedTurn === task.turn) return
     if (acted && !task.recoveredVerified && (task.before == null || task.frame == null || task.before === task.frame))
       throw Error('未观察到界面变化，无法确认操作结果，请检查屏幕')
@@ -409,6 +411,7 @@ function checkModelStep(task, a, config) {
       config.desktop &&
       !config.guide &&
       !acted &&
+      !changedSetting &&
       !config.dryRun &&
       (claimedAction(task.goal, a.text) || task.revisions?.some((goal) => claimedAction(goal, a.text)))
     )
@@ -686,6 +689,7 @@ async function modelPlan(host, task, config, memory, signal, { focus, inputHeld,
     inputAt: task.inputAt,
     priorEvidence: task.priorEvidence,
     ...(task.validationFeedback && { validationFeedback: task.validationFeedback }),
+    ...(task.appResults && { appResults: task.appResults }),
     recordEvidence(value) {
       signal.throwIfAborted()
       if (task.evidence != null && task.evidence !== value) discardObservation()
@@ -2074,6 +2078,10 @@ export class Session {
         }
         continue
       }
+      if (appActions.has(a.name)) {
+        await this.#askApp(task, cfg, a, parent)
+        continue
+      }
       if (a.name === 'app') {
         task.skipMemory = true
         if (!cfg.desktop || typeof this.host.runKnownApp !== 'function') {
@@ -2534,6 +2542,39 @@ export class Session {
     }
     parent.throwIfAborted()
     this.controller = this.task = null
+  }
+
+  // Skydive answers a question about itself or this computer, or changes one of its
+  // settings. The model sees the result first, so nothing it planned along with it counts.
+  async #askApp(task, cfg, a, signal) {
+    checkModelStep(task, a, cfg)
+    task.turn?.abort()
+    task.turn = null
+    task.pending = []
+    const changes = a.name === 'setting'
+    const shownOnly = changes && (cfg.guide || cfg.dryRun)
+    if (changes && !shownOnly && (a.review || (cfg.askPolicy !== 'turbo' && cfg.turbo !== true)))
+      await this.ask(a, signal, { required: true, countdownAllowed: false })
+    while (this.voiceHold?.task === task) await this.waitForVoiceInput(task, signal)
+    if (this.typingHold) await this.waitForTyping(signal)
+    signal.throwIfAborted()
+    this.update('running', describe(a), { kind: a.name })
+    const step = task.activity.dispatch(a.name)
+    let result
+    try {
+      if (shownOnly) throw Error('Settings cannot be changed in this mode.')
+      const work = changes ? this.host.changeSetting(a.item, a.value, signal) : this.host.lookup(a.topic, signal)
+      result = await untilAbort(work, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      result = { ok: false, reason: error?.message || 'unavailable' }
+    }
+    signal.throwIfAborted()
+    task.activity.settleStep?.(step, shownOnly ? 'previewed' : result?.ok === false ? 'failed' : 'executed')
+    const request = changes ? { name: a.name, item: a.item, value: a.value } : { name: a.name, topic: a.topic }
+    task.appResults = [...(task.appResults ?? []), { request, result }].slice(-6)
+    task.history.push({ ...request, ...(changes && { ok: result?.ok === true }), ...(a.note && { note: a.note }) })
+    task.spentSteps = (task.spentSteps ?? 0) + 1
   }
 
   async #executeStep(task, cfg, a, signature, signal, parent) {

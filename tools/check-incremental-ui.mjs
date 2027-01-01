@@ -46,6 +46,7 @@ export async function checkIncrementalUI(browser, origin, lang) {
     let workflows = []
     let lastDraft = null
     let openAtLogin = false
+    let listenAtStart = false
     window.calls = []
 
     const buildCaps = () => ({
@@ -65,7 +66,7 @@ export async function checkIncrementalUI(browser, origin, lang) {
       globalPtt: { supported: true, degraded: false, reason: 'ready' },
       hotkey: shortcuts.registered.toggle,
       shortcutConflicts: shortcuts.conflicts,
-      tray: { trayEnabled: true, openAtLogin, openAtLoginSupported: true, hidden: false },
+      tray: { trayEnabled: true, openAtLogin, openAtLoginSupported: true, listenAtStart, hidden: false },
       updater: { phase: 'idle', currentVersion: '0.6.7', latestVersion: '' },
       settings: {
         mode: desktopActive ? 'vision' : 'local',
@@ -131,6 +132,7 @@ export async function checkIncrementalUI(browser, origin, lang) {
             return { ok: true, status: shortcuts, shortcuts }
           case 'setTrayPreferences':
             if (typeof data?.openAtLogin === 'boolean') openAtLogin = data.openAtLogin
+            if (typeof data?.listenAtStart === 'boolean') listenAtStart = data.listenAtStart
             return buildCaps().tray
           case 'checkUpdate':
             return { phase: 'up-to-date', currentVersion: '0.6.7' }
@@ -293,6 +295,10 @@ export async function checkIncrementalUI(browser, origin, lang) {
     assert(await $('#resetShortcuts').isHidden())
 
     await $('#openAtLogin').check()
+    assert(await $('#listenAtStartNote').isHidden())
+    await $('#listenAtStart').check()
+    await $('#listenAtStartNote').waitFor()
+    assert(await $('#openAtLogin').isChecked())
     await $('#checkUpdate').click()
     assert(await $('#updateNote').isVisible())
     await $('#closeSettings').click()

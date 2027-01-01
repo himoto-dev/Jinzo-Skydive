@@ -203,6 +203,7 @@ export function createSetup(options) {
 function connectionStore({ safeStorage, directory, base, platform = process.platform }, filename, prepare) {
   const file = join(directory, filename)
   let config = base
+  let current = null
   let source = 'default'
   let unreadable = false
 
@@ -259,7 +260,9 @@ function connectionStore({ safeStorage, directory, base, platform = process.plat
       const { payload, checksum } = JSON.parse(safeStorage.decryptString(bytes))
       // Also catch damaged plaintext from backends without integrity checks.
       if (typeof payload !== 'string' || digest(payload) !== checksum) throw Error(failed)
-      config = prepare(JSON.parse(payload)).config
+      const saved = prepare(JSON.parse(payload))
+      config = saved.config
+      current = saved.settings
       source = 'saved'
       unreadable = false
     } catch {
@@ -315,6 +318,7 @@ function connectionStore({ safeStorage, directory, base, platform = process.plat
     const persist = input.persist === true
     if (persist) store(settings)
     config = next
+    current = settings
     source = persist ? 'saved' : 'session'
     unreadable = false
     return status()
@@ -324,6 +328,7 @@ function connectionStore({ safeStorage, directory, base, platform = process.plat
     const sessionOnly = source === 'session'
     if (!sessionOnly) forgetFile()
     config = base
+    current = null
     source = 'default'
     unreadable = false
     // Ending a temporary override follows the same unlock policy as startup.
@@ -331,6 +336,14 @@ function connectionStore({ safeStorage, directory, base, platform = process.plat
     return status()
   }
 
+  // The same connection with another model, to test and then save. It includes the key, so it stays in this process.
+  function withModel(model) {
+    return current && 'model' in current ? { ...current, model, persist: source === 'saved' } : null
+  }
+
   // Non-enumerable so spreading or serializing the controller cannot leak secrets.
-  return Object.defineProperty({ status, hasSaved, save, clear, unlock }, 'config', { get: () => config })
+  return Object.defineProperties({ status, hasSaved, save, clear, unlock }, {
+    config: { get: () => config },
+    withModel: { value: withModel },
+  })
 }

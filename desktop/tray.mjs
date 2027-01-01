@@ -9,6 +9,7 @@ export const HIDDEN_LAUNCH_ARG = '--hidden'
 export const DEFAULT_TRAY_PREFERENCES = Object.freeze({
   trayEnabled: true,
   openAtLogin: false,
+  listenAtStart: false,
 })
 
 const PREFS_FILE = 'tray-preferences.json'
@@ -33,7 +34,7 @@ function normalizePreferences(raw, openAtLoginSupported) {
   const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const trayEnabled = input.trayEnabled !== false
   const openAtLogin = trayEnabled && openAtLoginSupported && input.openAtLogin === true
-  return { trayEnabled, openAtLogin }
+  return { trayEnabled, openAtLogin, listenAtStart: input.listenAtStart === true }
 }
 
 export function loadTrayPreferences(directory, { platform = process.platform, app = null } = {}) {
@@ -56,6 +57,7 @@ export function saveTrayPreferences(directory, prefs) {
       version: 2,
       trayEnabled: prefs.trayEnabled !== false,
       openAtLogin: prefs.openAtLogin === true,
+      listenAtStart: prefs.listenAtStart === true,
     },
     null,
     2,
@@ -238,6 +240,7 @@ export function createTrayController({
     trayEnabled: prefs.trayEnabled,
     openAtLogin: prefs.openAtLogin,
     openAtLoginSupported,
+    listenAtStart: prefs.listenAtStart,
     hidden,
     startedHidden,
     trayActive: Boolean(tray && !tray.isDestroyed?.()),
@@ -348,6 +351,7 @@ export function createTrayController({
     if (!patch || typeof patch !== 'object') return status()
     const next = { ...prefs }
     if (typeof patch.trayEnabled === 'boolean') next.trayEnabled = patch.trayEnabled
+    if (typeof patch.listenAtStart === 'boolean') next.listenAtStart = patch.listenAtStart
     if (typeof patch.openAtLogin === 'boolean') {
       next.openAtLogin = openAtLoginSupported ? patch.openAtLogin : false
       if (next.openAtLogin) next.trayEnabled = true
@@ -383,13 +387,16 @@ export function createTrayController({
     return status()
   }
 
+  // A hidden bar never uses the microphone, so it has to be visible to listen from the start.
+  const shouldStartHidden = () =>
+    Boolean(isSilentLoginLaunch({ platform, app, argv }) && prefs.trayEnabled && prefs.openAtLogin && !prefs.listenAtStart)
+
   function handleStartupShow() {
-    const silent = isSilentLoginLaunch({ platform, app, argv })
     if (prefs.trayEnabled && !ensureTray()) {
       prefs = { ...prefs, trayEnabled: false, openAtLogin: false }
       lastLoginSyncError = '无法创建系统托盘，关闭窗口将退出应用'
     }
-    if (silent && prefs.trayEnabled && prefs.openAtLogin) {
+    if (shouldStartHidden()) {
       startedHidden = true
       hidden = true
       hooks.onStopAll?.('silent-login-start')
@@ -477,7 +484,7 @@ export function createTrayController({
       quitting = true
     },
     isHidden: () => hidden,
-    shouldStartHidden: () => Boolean(isSilentLoginLaunch({ platform, app, argv }) && prefs.trayEnabled && prefs.openAtLogin),
+    shouldStartHidden,
     captureBlocked: () => hidden || quitting || suspended.size > 0,
   }
 }

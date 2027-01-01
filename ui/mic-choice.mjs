@@ -27,6 +27,16 @@ export function findMicrophone(devices, choice) {
   return named.length === 1 ? named[0] : null
 }
 
+// Skydive is asked for a microphone by name. Part of a name is enough when only one fits.
+export function matchMicrophone(rows, wanted) {
+  const plain = (name) => name.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
+  const name = plain(String(wanted ?? ''))
+  if (!name || name === 'default') return { deviceId: '', name: 'default' }
+  const exact = rows.filter((row) => plain(row.name) === name)
+  const found = exact.length ? exact : rows.filter((row) => plain(row.name).includes(name))
+  return found.length === 1 ? found[0] : null
+}
+
 // Chromium adds the USB vendor and product id. Show it only when two names would look the same.
 export function micOptions(devices) {
   const names = devices.map((d) => readable(d.label))
