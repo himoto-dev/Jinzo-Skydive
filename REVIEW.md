@@ -1,19 +1,19 @@
-# Reviewing contributions to Valen Skydive
+# 変更を確かめる
 
-Apply the [issue-first policy](CONTRIBUTING.md#issue-first) and its exceptions to new PRs. PRs already open when the policy takes effect follow the previous process. Direct security and privacy reports to the [private reporting channel](SECURITY.md).
+## 受け取ったとき
 
-## Triage an issue
+1. 日本語版だけの問題か、英語版でも起きる問題かを見分けます。英語版でも起きるなら、[本家へ送る](CONTRIBUTING.md)ようにお願いします。
+2. 安全やプライバシーに関わる内容が公開の場所に書かれていたら、詳しい話を止めて[非公開の報告](SECURITY.md)へ案内します。
 
-1. Start reports and proposals at `needs triage`. If the evidence is incomplete, use `needs reproduction` and ask for a minimal example with fictional data. A written description of an accessibility barrier can be enough.
-2. Mark verified bugs `bug` and `confirmed`. For proposals, agree on the use case, expected result and any permission or approval changes. Link the original issue for a `duplicate` or explain a `wontfix` decision.
-3. Record the accepted scope before adding `ready for PR`. Remove outdated status labels as the issue progresses. Assign the work to the contributor who claims it. After two days without a PR or an update from the assignee, make it available again.
+## PRを見るとき
 
-## Review a PR
+- 目的が1つに絞られているか。本家と同じファイルの変更が大きいほど、次の[取り込み](docs/maintenance.md#sync)でぶつかりやすくなります。
+- 再現の手順か使い道、確かめた方法、試していない環境が書かれているか。生成したコードも含めて、送った人が全体を確かめているか。
+- 読むデータ、保存、モデルへの送信、承認の前の動きが変わっていないか。
+- 日本語の文は、[書き方](docs/maintenance.md#japanese)に合い、画面の幅に収まるか。
+- APIキー、社内のアドレス、個人の情報が入っていないか。
+- 自動の検査が通っているか。
 
-- Check that the linked issue has `ready for PR`, the work is assigned to the author and the PR fits the agreed scope. A `confirmed` bug still needs agreement on the fix.
-- If the author has two other PRs awaiting review, ask them to finish one first unless a maintainer agreed to more.
-- Check the reproduction or use case, the author's verification of the entire change including generated code, and any untested platforms. Review changes to data access, storage, model requests and actions taken before user approval.
+## 自動で動くもの
 
-### Automatic closures
-
-The workflow explains missing or ineligible issues before closing the PR. Check the proposed scope and the two-PR limit manually. For a typo, a broken link or internal maintainer housekeeping, add `issue-exempt` to the PR and reopen it. A claim in the PR description cannot grant an exemption.
+`CI` は、`main` へのプッシュとPRで動きます。PRを自動で閉じる仕組みと貢献者の一覧は、本家でだけ動きます。

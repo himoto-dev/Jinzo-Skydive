@@ -1,29 +1,38 @@
-# Measuring time to a usable action
+# 使える操作が返るまでの時間
 
-We asked both paths to “Click the Save note button.” Each received the same [800 × 560 synthetic application frame](../tests/note.jpg). The text path extracted the screen locally with Tesseract and sent the labeled boxes to Chat Completions. The vision path sent the JPEG to Responses. A hit required the first action to be a click inside the button, using a conservative centered hit box. No actual click was delivered.
+本家が測った記録です。「Click the Save note button.」という指示を、2つの方法で試しています。どちらにも、同じ[800 × 560の合成の画面](../tests/note.jpg)を渡しました。
 
-## One run on December 15, 2026
+- **文字を送る方法：** このPCのTesseractで画面の文字を読み取り、位置の付いた文字をChat Completionsへ送ります。
+- **画像を送る方法：** JPEGをResponsesへ送ります。
 
-Five alternating trials per path, with a 30-second timeout. Values are elapsed milliseconds measured from the frame in memory to a validated action. Each text trial includes a fresh OCR process. The endpoint, capacity, routing and model settings can change these numbers substantially.
+最初の操作がボタンの中のクリックなら成功です。判定には、ボタンの中央の狭い範囲を使っています。実際のクリックはしていません。
 
-| Trial | OCR | DeepSeek API | OCR + deepseek-v4.1-flash | gpt-6-luna with pixels |
+## 2026年12月15日の測定
+
+それぞれ5回、交互に試しました。制限時間は30秒です。数字は、画像がメモリーにある状態から、正しい形の操作が返るまでのミリ秒です。文字を送る方法では、毎回Tesseractを起動し直しています。接続先、混み具合、経路、モデルの設定によって、値は大きく変わります。
+
+| 回 | 文字の読み取り | DeepSeekのAPI | 読み取り＋deepseek-v4.1-flash | gpt-6-luna（画像） |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 153 | 1,144 | 1,297 | Timeout at 30,001 |
+| 1 | 153 | 1,144 | 1,297 | 30,001で時間切れ |
 | 2 | 144 | 332 | 476 | 14,299 |
 | 3 | 137 | 458 | 594 | 2,555 |
 | 4 | 130 | 368 | 498 | 2,102 |
 | 5 | 129 | 874 | 1,004 | 1,558 |
-| **Median of hits** | | | **594** | **2,328.5** |
-| **Hits** | | | **5/5** | **4/5** |
+| **成功した回の中央値** | | | **594** | **2,328.5** |
+| **成功した回数** | | | **5/5** | **4/5** |
 
-The text route had a 3.9× lower median time to action on this one labeled button. Independent rounding can shift a row by one millisecond. The comparison includes different input representations, prompts, and API transports. It excludes audio endpointing, screen capture, mouse motion, review and follow-up verification. It cannot predict task success for unlabeled icons, charts, scrolling or an entire application. This is a small engineering check, independent of OpenAI's Skydive benchmarks.
+文字の書かれたこの1つのボタンでは、文字を送る方法の中央値が3.9倍速くなりました。四捨五入のため、合計が1ミリ秒ずれる行があります。
 
-## Reproduce
+2つの方法は、渡す情報も、指示文も、APIも違います。話し終わりの検出、画面の撮影、マウスの移動、承認、結果の確認にかかる時間は入っていません。文字のないアイコン、グラフ、スクロール、アプリ全体での成功率は、この結果からは分かりません。小さな動作確認であり、OpenAIのSkydiveのベンチマークとは関係ありません。
 
-Configure a compatible proxy that serves both named models, install Tesseract with English data and run the following from the checkout. Five rounds make ten billable API calls. The image is a repository fixture. The script never captures the desktop.
+## 同じ測定をする
+
+2つのモデルを使える中継サーバーを設定し、Tesseractと英語のデータを入れて、次のコマンドを実行します。5回で10件のAPI呼び出しになり、**料金がかかります。** 使うのはリポジトリの画像だけで、画面は撮影しません。
 
 ```sh
 SKYDIVE_TEST_MODEL=1 node tools/benchmark.mjs 5
 ```
 
-The tested DeepSeek deployment rejected direct image prompts over both endpoints with HTTP 400. Its Chat Completions error specified a maximum of zero images. Other deployments may differ. To measure the stages in the desktop app, use `SKYDIVE_TIMINGS=1 npm start`. The stage log contains action names and milliseconds.
+測定に使ったDeepSeekのサーバーは、画像を直接送ると、どちらのAPIでもHTTP 400で断りました。Chat Completionsのエラーには、画像は最大0枚と書かれていました。ほかのサーバーでは違うことがあります。
+
+デスクトップアプリの各段階の時間は、`SKYDIVE_TIMINGS=1 npm start` で測れます。記録されるのは、操作の名前とミリ秒だけです。

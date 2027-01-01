@@ -1,80 +1,50 @@
-# Experimental standalone observation deltas
+# 画面の変わった部分だけを受け取る（試験的な機能）
 
-This optional MCP observation mode reduces repeated visual and OCR work for a
-client that retains previously received screen state. It does not change how
-desktop actions are proposed, approved, or executed.
+MCPで画面を何度も見るときに、画像の送信と文字認識を減らす機能です。前に受け取った画面を覚えているクライアントで使えます。操作の提案、承認、実行の方法は変わりません。
 
-## Client contract
+## 使い方
 
-- The feature is explicit opt-in: call `skydive_observe` with
-  `include_ocr: true, frame_delta: true`. Without explicit opt-in the existing
-  result remains unchanged. It is supported only for native standalone
-  capture, not a shared desktop bridge or a caller-supplied image.
-- The first call (or any call without known base IDs) returns a self-contained
-  full observation. In later calls send `base_frame_ids` only for frames whose
-  complete state the client can still reconstruct. Never fabricate IDs.
-- The trailing text item contains the normal observation metadata and a
-  `frame_delta` object. Its `kind` is:
-  - `full`: one independent image, complete current OCR boxes, no base ID.
-  - `delta`: ordered PNG image items, with rectangles in the same order in
-    `rects`. Copy each patch into the named `baseFrameId` image at `x,y` in
-    full-screen pixel coordinates. Return metadata contains all current OCR
-    boxes, not only the changed boxes. Use item-level MIME types; the metadata
-    MIME type describes the original screenshot.
-  - `unchanged`: no image or OCR boxes; reuse the named acknowledged base
-    image and boxes.
-- All variants include a new `frameId`, full pixel dimensions, `ocrMode`
-  (full, region, reuse), and `scannedPixels`. This is a unique server-generated
-  reference, not a global content address. If the client lost its context or
-  cannot apply the patches, omit base IDs or set `frame_delta: false` for a
-  conventional full observation.
-- Never treat cached screen state, OCR text or a frame ID as an approval.
-  Obtain a fresh full observation for consequential operations. Existing
-  bridge scope restrictions, approvals, guide-only mode, cancellation and
-  actual execution checks are unchanged.
+`skydive_observe` を `include_ocr: true, frame_delta: true` で呼びます。指定しなければ、これまでと同じ結果が返ります。使えるのは、単体のサーバーが画面を撮影するときだけです。デスクトップとの中継や、渡した画像では使えません。
 
-## Local implementation
+1. 最初の呼び出しでは、画面全体が返ります。`base_frame_ids` がないときも同じです。
+2. 次からは、画面の全体をまだ組み立てられるフレームのIDだけを `base_frame_ids` で渡します。IDを作り出してはいけません。
 
-The server compares decoded RGBA pixels in fixed tiles and merges adjacent
-changed tiles. Among acknowledged recent bases in the same OCR language it
-chooses the smallest dirty area; an exact unchanged match avoids OCR. The
-region OCR planner pads changed rectangles, expands across intersecting old
-text boxes, removes stale boxes and remaps crop-relative OCR coordinates to
-the full-frame coordinate system. Large changes, geometry changes, invalid
-boxes or crop-edge text cause a full scan. OCR is inherently heuristic: even
-pixel-exact change detection cannot guarantee identical recognition with a
-full scan. The client can always refresh fully.
+最後の文字の項目に、いつもの情報と `frame_delta` が入ります。`kind` は次のどれかです。
 
-The wire encoding uses the original full image or lossless PNG patches,
-whichever serialized tool-result JSON is smaller. The latter reconstruct
-the server's decoded pixel frame; different JPEG decoders may have rounding
-differences. The planner encodes the exact candidate patches before OCR and compares the
-serialized results with the same common OCR field omitted. If the patches
-cannot win, it scans the original full image once and returns an independent
-frame with full OCR. Otherwise the encoded regions are reused for OCR and
-transmission, and exact final wire-size comparison remains a defensive check.
-This does not measure model tokens.
+| `kind` | 返るもの | 使い方 |
+| --- | --- | --- |
+| `full` | 画像1枚と、すべての文字の位置 | そのまま使います。元になるIDはありません |
+| `delta` | 変わった部分のPNGと、同じ順番に並んだ `rects` | `baseFrameId` の画像の `x,y`（画面全体のピクセル）に、順に重ねます |
+| `unchanged` | 画像も文字の位置もなし | 指定された元の画像と文字の位置を使います |
 
-The opt-in codec uses local Python 3 and Pillow to decode screen images and
-Node's built-in zlib/crypto to encode patches and identify frames. It adds
-no npm packages, installs nothing automatically, makes no network requests,
-and writes no images to disk. If the optional codec is unavailable or fails,
-the legacy full result is returned. Python and Pillow must be installed
-from trusted OS-managed or pre-existing environments; the feature is not
-enabled on installations without them. Local decoder limits: 10 MiB encoded
-input, 16 megapixels decoded, 10-second child deadline.
+- `delta` の文字の位置は、変わった部分だけでなく、今の画面のすべてです。
+- 画像の種類は、項目ごとのMIMEタイプで判断します。情報に書かれたMIMEタイプは、元の画面のものです。
+- どの場合も、新しい `frameId`、画面のピクセル数、`ocrMode`（full、region、reuse）、`scannedPixels` が付きます。`frameId` はこのサーバーが作る番号で、内容から決まる値ではありません。
+- 前の画面を失ったときや、重ねられないときは、IDを渡さずに呼ぶか、`frame_delta: false` で画面全体を受け取ります。
 
-Frame history is process-local, bounded to 10 frames and 96 MiB of retained
-RGBA data (not total process RSS); OCR history is limited to 10 entries with
-the existing OCR box limit. Bases expire after 120 seconds; inactivity also
-clears the cache after 120 seconds. Non-delta observations and stop clear
-history. An overlapping observation invalidates an in-flight delta context;
-aborted/failed observations cannot publish a new frame reference. No state
-crosses OCR language, shared-desktop scope or process boundaries.
+**覚えている画面、読み取った文字、フレームのIDを、承認の代わりにしてはいけません。** 影響の大きい操作の前には、画面全体を取り直してください。見せる範囲の制限、承認、「案内のみ」、取り消し、実行の前の確認は、これまでどおりです。
 
-## Tests
+## しくみ
 
-Run the generated fixtures and existing observation/security regressions:
+**比べ方。** RGBAに戻した画像を決まった大きさの区画で比べ、隣り合う変化をまとめます。同じ文字認識の言語で、クライアントが覚えている最近の画面の中から、変化が最も小さいものを選びます。まったく同じなら、文字認識はしません。
+
+**文字認識。** 変わった部分を少し広げ、重なる古い文字の枠も含めて読み直します。古い枠を消し、切り抜きの中の位置を画面全体の位置に直します。変化が大きい、画面の大きさが変わった、枠が正しくない、切り抜きの端に文字がかかる、のどれかなら全体を読みます。文字認識は推定なので、変化を正確に見つけても、全体を読んだときと同じ結果になるとは限りません。
+
+**送り方。** 元の画像全体と、劣化のないPNGの部分画像のうち、結果のJSONが小さいほうを送ります。文字認識の前に部分画像を作り、文字の項目を除いた大きさで比べます。部分画像のほうが大きければ、全体を1回だけ読み、独立した画面として返します。最後にもう一度、実際の大きさを比べます。モデルのトークン数は測っていません。JPEGの戻し方の違いで、色がわずかにずれることがあります。
+
+**必要なもの。** 画像を戻すために、PCのPython 3とPillowを使います。PNGの作成とIDには、Nodeの標準の機能を使います。npmの部品は増えません。自動でのインストール、通信、画像の保存もしません。PythonかPillowがないとき、または失敗したときは、これまでと同じ全体の結果を返します。
+
+| 制限 | 値 |
+| --- | --- |
+| 入力の画像 | 10 MiB、1,600万画素まで |
+| 画像を戻す処理 | 10秒まで |
+| 覚えておく画面 | 10枚、RGBAで96 MiBまで（プロセス全体のメモリーではありません） |
+| 覚えておく文字認識の結果 | 10件まで |
+| 元の画面として使える時間 | 120秒。使わないまま120秒たつと、すべて消えます |
+
+差分を使わない呼び出しと停止でも、記録は消えます。呼び出しが重なると、処理中の差分は無効になります。取り消した呼び出しや失敗した呼び出しは、新しいフレームのIDを出しません。文字認識の言語、共有の範囲、プロセスをまたいで記録を使うことはありません。
+
+## テスト
 
 ```sh
 node tests/frame-delta.test.mjs
@@ -87,5 +57,4 @@ node tests/ocr.test.mjs
 node tests/ocr-cache.test.mjs
 ```
 
-The optional-codec tests skip when Python/Pillow are unavailable. No real
-screenshots, account state, or external-model calls are needed.
+PythonかPillowがないと、関係するテストは飛ばされます。実際の画面、アカウント、外部のモデルは使いません。

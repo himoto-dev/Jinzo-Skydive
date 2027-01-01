@@ -1,124 +1,110 @@
-# Building desktop packages
+# インストーラーの作成
 
-<a id="install-valen-skydive-070"></a>
-<a id="macos-first-launch"></a>
-<a id="portable-linux"></a>
-<a id="code-signing-policy"></a>
+使う人向けの手順は[インストールと権限](install.md)、公開の手順は[リポジトリの管理](maintenance.md#release)にあります。
 
-[Download and install](https://valen-team.github.io/valen-skydive/start/packaging/) · [macOS permissions](https://valen-team.github.io/valen-skydive/start/packaging/#macos-first-launch) · [Portable Linux](https://valen-team.github.io/valen-skydive/start/packaging/#portable-linux) · [Code signing policy](https://valen-team.github.io/valen-skydive/start/packaging/#code-signing-policy) · [中文安装指南](https://valen-team.github.io/zh-Hans/valen-skydive/start/packaging/)
+<a id="build-from-source"></a>
 
-<a id="optional-speech-pack"></a>
+## 準備
 
-## Offline speech packs
+Node.js 22.12以降で `npm ci` と `npm test` を済ませ、対象のOSに合う [Electron 45.7.0のZIP](https://github.com/electron/electron/releases/tag/v45.7.0) を `out/` に置きます。ZIPは展開しません。
 
-[Release builds](../.github/workflows/installers.yml) bundle Mandarin and English speech recognition. For manual builds, choose `with_voice` in the workflow or pass `--with-voice <archive-or-dir>` to the builder. Keep the [license notice](licenses/x-asr-notice.txt) with the model.
+[作成用のスクリプト](../tools/build-installers.mjs)は、必要なツール、アプリのファイル、部品のバージョン、ZIPのチェックサムを確かめてから作ります。末尾に `--check` を付けると、確認だけで終わります。できたファイルと `.sha256` も `out/` に入ります。
 
-For offline installation, supply the original archive. Whisper Base (`multilingual`) and Qwen3-ASR (`qwen3`) also need the matching Silero VAD file. For the default pack, use `--pack zh-en` and omit `--vad`.
+<a id="windows"></a>
 
-```sh
-node tools/voice-install.mjs --pack multilingual --offline-only \
-  --archive ./sherpa-onnx-whisper-base.tar.bz2 --vad ./silero_vad.onnx --target ./voice
+## Windows用のEXE
+
+作成にはLinuxが必要です。Windowsでは、Docker Desktopを使うのが簡単です。
+
+**1. 作成用の環境を用意します（最初の1回だけ）。**
+
+```powershell
+docker build -t skydive-winbuild tools/windows-build
 ```
 
-### Download mirrors and offline launchers
+**2. EXEを作ります。**
 
-Downloads use GitHub directly by default and verify the pinned SHA-256 before extracting. Linux requires `tar` and `bzip2`. On Windows the installer prefers the system `tar.exe`.
-
-If GitHub is slow, set one of these environment variables before launching the app. Source builds also read them from the project’s `.env` file.
-
-- `SKYDIVE_GITHUB_MIRRORS=auto` probes GitHub and the [built-in third-party mirrors](../tools/voice-download.mjs) in parallel when you start the download. The mirrors receive your IP address and the public model URL. GitHub is preferred at 1 MiB/s or faster. Otherwise the installer tries the fastest responding mirror first. A failed download or checksum mismatch moves to the next available source.
-- `SKYDIVE_GITHUB_MIRRORS` also accepts a comma-separated list of trusted HTTPS prefixes instead of the built-in list.
-- `SKYDIVE_VOICE_URL` sets a single HTTPS archive URL for the `134 MB` Mandarin & English pack and takes precedence over mirror selection. `SKYDIVE_MULTILINGUAL_VOICE_URL` does the same for the optional `198 MB` multilingual pack, and `SKYDIVE_QWEN3_VOICE_URL` does the same for the optional `838 MB` Qwen3-ASR 0.6B pack.
-
-You can also use a launcher under the same account that runs Valen Skydive. Restart the app after installing from a launcher.
-
-| System | Command or shortcut |
-| --- | --- |
-| macOS | In Terminal, run `"/Applications/Open Skydive.app/Contents/Resources/install-voice.command"` |
-| Windows | **Start → Valen Skydive → Install offline speech** or run `"%LOCALAPPDATA%\Programs\Valen Skydive\install-voice.cmd"` in Command Prompt |
-| Debian package | `/opt/open-skydive/install-voice` |
-| Portable Linux | `./install-voice` inside the extracted directory |
-
-To transfer a model offline, pass the path of the original `.tar.bz2` archive as the first argument to the launcher. The [model name and checksum](../desktop/speech.mjs) must match the bundled version. The default model directory is inside `.cache/open-skydive` in your home folder. To use an existing extracted model, set `SKYDIVE_ASR_DIR` to its directory before launch. Unset this override to use the in-app downloader.
-
-## Build from source
-
-Use a clean checkout, Node.js 22.12 or newer, npm with optional dependencies enabled, and a temporary filesystem that permits execution. From the project root, run `npm ci` and `npm test`. For each installer, place the matching [official Electron 45.7.0 ZIP](https://github.com/electron/electron/releases/tag/v45.7.0) in the checkout or pass an absolute path. Leave the ZIP compressed.
-
-The [installer script](../tools/build-installers.mjs) checks host tools, application files, native dependency versions and the ZIP digest. Append `--check` to run only those checks. Packages and matching SHA-256 files appear in `out/`.
-
-### Apple silicon Mac
-
-Use macOS with `ditto`, `plutil`, `codesign` and `pkgbuild`. The builder verifies the app's ad hoc signature and writes the PKG first. It then tries to create and verify a DMG with `hdiutil`. If that step fails, the PKG remains available. Set `SKYDIVE_SKIP_DMG=1` to skip the disk image.
-
-```sh
-npm run package:installer -- darwin-arm64 electron-v45.7.0-darwin-arm64.zip --check
-npm run package:installer -- darwin-arm64 electron-v45.7.0-darwin-arm64.zip
+```powershell
+docker run --rm -v "${PWD}:/work" -w /work skydive-winbuild node tools/build-installers.mjs win32-x64 out/electron-v45.7.0-win32-x64.zip
 ```
 
-#### Developer ID signing and notarization
+`out/Open-Skydive-<バージョン>-windows-x64.exe` ができます。Windowsで `npm ci` を済ませた `node_modules` をそのまま使うので、ほかのOSで入れた `node_modules` では失敗します。
 
-In a Git checkout with the `package:mac:signed` script, run `npm ci` and install the matching [Developer ID Application and Installer certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and private keys in the login keychain. Signing with an individual membership displays the developer's name. The command uses the pinned Electron ZIP and writes signed installers to `out/signed/`. Append `-- --with-voice <archive-or-dir>` to bundle the offline speech pack.
-
-```sh
-npm run package:mac:signed
-```
-
-To distribute the installers, create a local Keychain profile once. Substitute your Apple Account and Team ID, then enter an [app-specific password](https://support.apple.com/102654) at the hidden prompt.
-
-```sh
-xcrun notarytool store-credentials valen-skydive --apple-id 'you@example.com' --team-id 'YOURTEAMID'
-npm run notarize:mac
-```
-
-The second command submits the signed DMG and PKG to Apple, staples the tickets, checks Gatekeeper and writes the installers with fresh SHA-256 files to `out/notarized/`. These local commands leave GitHub Releases unchanged.
-
-#### GitHub Actions releases
-
-The [Installers workflow](../.github/workflows/installers.yml) uses the `macos-signing` environment only on version tag pushes. Restrict this environment to tags matching `v*` and limit tag creation to trusted maintainers. A workflow on an allowed tag can access the environment secrets. Pull requests and manual test builds use ad hoc signing.
-
-Store these five secrets in the environment. Keep the private keys and passwords out of Git.
-
-| Environment secret | Value |
-| --- | --- |
-| `MACOS_CERTIFICATE_P12` | Base64 of one encrypted PKCS#12 export containing both Developer ID identities, their private keys and the intermediate certificate |
-| `MACOS_CERTIFICATE_PASSWORD` | Password for the export |
-| `APPLE_ID` | Apple Account email |
-| `APPLE_TEAM_ID` | Team that issued both certificates |
-| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password for the notary service |
-
-The runner signs both installers, submits them to Apple and checks the stapled tickets and Gatekeeper before publishing. If either submission fails or times out, the release job stays blocked. Check each submission ID from the job log with `xcrun notarytool info <id> --keychain-profile valen-skydive` on a configured Mac.
-
-### Windows x64 from Linux
-
-Use Linux with `unzip` and NSIS (`makensis`). Keep the host's dependencies intact. Install the Windows packages into a separate directory using an npm version that supports `--os` and `--cpu`. The override points at the directory containing `@koromix/koffi-win32-x64` and `sherpa-onnx-win-x64`.
+Linuxで直接作るときは、`unzip` と NSIS（`makensis`）を入れ、Windows用の部品を別のフォルダーに用意します。
 
 ```sh
 win_build=$(mktemp -d)
 cp package.json package-lock.json "$win_build/"
 npm ci --prefix "$win_build" --ignore-scripts --include=optional --os=win32 --cpu=x64
-SKYDIVE_NATIVE_MODULES="$win_build/node_modules" npm run package:installer -- win32-x64 electron-v45.7.0-win32-x64.zip --check
-SKYDIVE_NATIVE_MODULES="$win_build/node_modules" npm run package:installer -- win32-x64 electron-v45.7.0-win32-x64.zip
+SKYDIVE_NATIVE_MODULES="$win_build/node_modules" npm run package:installer -- win32-x64 out/electron-v45.7.0-win32-x64.zip
 ```
 
-The cross-build checks files and produces an NSIS installer. Test installation, launch, input, speech and uninstall on Windows before relying on this build.
+作ったEXEは、Windowsでインストール、起動、入力、音声、アンインストールを確かめてから配ってください。インストールしたアプリは、次のように検査できます。
 
-### Linux x64
+```powershell
+$env:SKYDIVE_TEST_EXECUTABLE = "$env:LOCALAPPDATA\Programs\Open Skydive\Open Skydive.exe"
+npm run test:desktop
+```
 
-Use a glibc host with `unzip` and `dpkg-deb` for the Debian package. For the portable archive, use GNU tar, gzip and the installed Linux Electron distribution.
+インストーラーの画面の文は [`tools/windows.nsi`](../tools/windows.nsi) にあります。日本語、英語、中国語から、Windowsの表示言語に合うものが選ばれます。
+
+## Linux
+
+glibcの環境と `unzip`、`dpkg-deb` が必要です。
 
 ```sh
-npm run package:installer -- linux-x64 electron-v45.7.0-linux-x64.zip --check
-npm run package:installer -- linux-x64 electron-v45.7.0-linux-x64.zip
+npm run package:installer -- linux-x64 out/electron-v45.7.0-linux-x64.zip
 npx install-electron
 npm run package:linux
-(cd out && sha256sum -c open-skydive-linux-x64.tar.gz.sha256)
 ```
 
-The portable builder checks the installed Electron version against the manifest and lockfile. It normalizes archive ordering, timestamps and ownership. It also exercises the speech launcher against a temporary model directory without downloading a model.
+1行目で `.deb`、3行目で展開して使う `.tar.gz` ができます。
 
-### What goes into a package
+## macOS
 
-All four builds use the [same file list](../tools/stage-app.mjs). Update it when adding runtime files. Dependencies include Koffi, Sherpa ONNX and the target's native bindings. Third-party license texts include the [Apache license](../tools/licenses/Apache-2.0.txt) and [ONNX Runtime notice](licenses/onnxruntime.txt). Build from trusted, clean dependencies. Version checks alone cannot detect modified installed binaries.
+Apple SiliconのMacで、`ditto`、`plutil`、`codesign`、`pkgbuild` を使います。
 
-The list excludes project environment files, profiles, recordings, tests and speech models. Keep credentials outside the checkout and distribute only the intended artifacts and checksum files. Mac and Linux builders load the native dependencies using the staged Electron executable. Test the extracted or installed app away from the checkout. Follow the [isolated display checks](testing.md) for tests that move the pointer or send keystrokes.
+```sh
+npm run package:installer -- darwin-arm64 out/electron-v45.7.0-darwin-arm64.zip
+```
+
+PKGを先に作り、続けてDMGを作ります。DMGが失敗しても、PKGは残ります。`SKYDIVE_SKIP_DMG=1` を設定すると、DMGを作りません。
+
+できるアプリは、その場かぎりの署名（ad hoc）です。ほかの人に配るには、Apple Developer IDでの署名と公証が必要です。自動更新は本家の署名だけを受け付けるため、自分の署名で配るなら `desktop/updater.mjs` の `MAC_REQUIREMENT` も変える必要があります。署名と公証の手順は、[本家の説明](https://github.com/Valen-Team/Valen-Skydive/blob/v0.7.1/docs/packaging.md#developer-id-signing-and-notarization)をご覧ください。
+
+<a id="optional-speech-pack"></a>
+
+## 音声パックと取得元
+
+日本語を聞き取れるのは、`multilingual`（Whisper Base、198 MB）と `qwen3`（Qwen3-ASR、838 MB）です。標準の `zh-en`（134 MB）は、中国語と英語だけです。
+
+アプリの設定から入れるほかに、コマンドでも入れられます。終わったら、アプリを起動し直してください。
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Open Skydive\install-voice.cmd" --pack multilingual
+```
+
+ソースから動かしているときは、次のコマンドを使います。
+
+```powershell
+node tools/voice-install.mjs --pack multilingual
+```
+
+モデルは、ホームフォルダーの `.cache/open-skydive` に入ります。**インターネットにつながらないPCで使うときは、** つながるPCで音声パックを入れ、このフォルダーを同じ場所にコピーします。
+
+**GitHubからのダウンロードが遅いときは、** アプリを起動する前に次の環境変数を設定します。どの方法でも、展開する前にSHA-256を照合します。
+
+| 変数 | 動き |
+| --- | --- |
+| `SKYDIVE_GITHUB_MIRRORS=auto` | GitHubと[登録済みの取得元](../tools/voice-download.mjs)の速さを比べて選びます。取得元には、あなたのIPアドレスが伝わります |
+| `SKYDIVE_GITHUB_MIRRORS=<URL>,<URL>` | 自分で信頼する取得元を指定します |
+| `SKYDIVE_MULTILINGUAL_VOICE_URL` | 多言語パックの圧縮ファイルのURLを指定します |
+| `SKYDIVE_QWEN3_VOICE_URL` | Qwen3-ASRの圧縮ファイルのURLを指定します |
+| `SKYDIVE_VOICE_URL` | 中国語・英語パックの圧縮ファイルのURLを指定します |
+| `SKYDIVE_ASR_DIR` | 展開済みのモデルのフォルダーを使います |
+
+`--with-voice <圧縮ファイルかフォルダー>` を付けてインストーラーを作ると、中国語・英語パックを同梱できます。多言語パックは同梱できません。同梱するときは、[ライセンスの表示](licenses/x-asr-notice.txt)も一緒に配ってください。
+
+## 同梱されるもの
+
+どのインストーラーも[同じ一覧](../tools/stage-app.mjs)からファイルを集めます。アプリが使うファイルを足したら、この一覧にも加えてください。`.env`、個人の設定、録音、テスト、音声モデルは入りません。[Apache License](../tools/licenses/Apache-2.0.txt) と [ONNX Runtimeの表示](licenses/onnxruntime.txt)は入ります。

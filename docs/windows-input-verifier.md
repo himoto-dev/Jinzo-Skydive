@@ -1,41 +1,41 @@
-# Recovering interrupted typing on Windows
+# 途中で止まった文字入力の再開（Windows）
 
-[中文指南](windows-input-verifier.zh-CN.md)
+デスクトップへの文字入力を1件だけ承認するとき、「この入力をこのPC内で確認し、中断した作業を再開できるようにします」を選べます。入力が途中で止まったときに、その欄の中身をPCの中で確かめるための設定です。毎回、選ばれていない状態で始まります。確かめられない欄でも、承認した入力はそのまま行われます。
 
-When you approve a single desktop text entry, you can also allow Valen Skydive to verify that field locally if typing is interrupted. The checkbox starts unchecked for every request. The original approval still permits typing if the field cannot be verified. Verification is unavailable for grouped approvals, sensitive drafts, guided or simulated input, live sessions, external actions and workflow replay.
+次の場合は使えません。まとめての承認、機密を含む下書き、案内や予行、リアルタイムの会話、外部への操作、ワークフローの再実行。
 
-## What Resume does
+## 「再開」を押したとき
 
-Select **Resume** after a takeover. Valen Skydive waits for the original dispatch to settle before it can verify anything. If it is still pending, check the screen and try Resume again.
+自分で操作したあとに「再開」を押すと、アプリは最初の入力が終わるのを待ってから確認します。まだ終わっていないときは、画面を見て、もう一度「再開」を押してください。
 
-| Observed state in the original field | Result |
+| 元の欄の状態 | 結果 |
 | --- | --- |
-| All approved text is present, with the caret at the end | The session records the completed input without typing again. |
-| A non-empty exact prefix is present, with the caret at the end | Review the missing suffix. After approval, Valen Skydive rechecks the prefix, types only the suffix and checks the result. |
-| Empty, edited, selected, obscured or unverified text, or an unexpected window or field | The task stays paused. Check the screen and stop the task before issuing a new instruction. |
+| 承認した文字がすべて入り、カーソルが末尾にある | 入力し直さず、完了として記録します |
+| 承認した文字の先頭の部分だけが正しく入り、カーソルが末尾にある | 足りない残りの文字を見せます。承認すると、先頭の部分をもう一度確かめてから、残りだけを入力し、結果を確認します |
+| 空、書き換えられている、選択されている、隠れている、確かめられない、または別のウィンドウや欄になっている | 一時停止のままです。画面を確認し、作業を止めてから新しい指示を出してください |
 
-No click, keypress or send action is replayed by the verifier. Stale local follow-up actions are discarded. A model-driven task can plan again after verification. Another voice interruption during recovery pauses the operation.
+この確認で、クリック、キー操作、送信をやり直すことはありません。古くなった続きの操作は捨てます。モデルが進める作業は、確認のあとで計画を立て直せます。再開の途中でまた声で割り込むと、一時停止します。
 
-## Scope and privacy
+## 確かめる範囲とプライバシー
 
-- The Windows UI Automation (UIA) adapter checks the foreground window, sharing area, panel overlap, focused control identity, password flags and writability. Only an initially empty Edit or Document control with a verifiable selection and caret can be recovered. Controls exposing only ValuePattern cannot establish caret position.
-- The verifier requests one character when checking for an empty field. Subsequent reads request at most the approved UTF-16 length plus one character to detect extra text. Each read is followed by another focus, identity and visibility check. Ordinary accessibility snapshots and hit tests do not call the text verifier.
-- An opaque in-memory token binds the approved text to the task, approval, sharing scope and original control. The verifier returns only a status, reason or prefix length. The token is released on completion, stop, replacement or shutdown. Recovery cannot continue across app restarts.
-- Comparisons preserve whitespace, Unicode and line endings. A prefix is counted in Unicode code points and cannot split a surrogate pair or CRLF. A snapshot cannot distinguish a manually retyped identical prefix from an interrupted entry. Always inspect the proposed suffix before approving.
-- Cancellation and timeouts discard stale results. They cannot interrupt a synchronous COM call already in progress.
+- Windows UI Automation（UIA）で、前面のウィンドウ、見せている範囲、パネルとの重なり、入力中の欄、パスワード欄かどうか、書き込めるかを調べます。再開できるのは、最初に空だったEditかDocumentの欄で、選択とカーソルの位置が分かるものだけです。ValuePatternしかない欄では、カーソルの位置が分かりません。
+- 空かどうかを調べるときに読むのは1文字です。そのあとは、承認した文字の長さ（UTF-16）に1文字を足した分までしか読みません。余分な文字がないかを調べるためです。読むたびに、入力中の欄、同じ欄か、見えているかを確かめ直します。ふだんのアクセシビリティ情報の取得では、この確認は動きません。
+- 承認した文字は、作業、承認、見せている範囲、元の欄と結び付けて、メモリーの中だけで管理します。確認の結果として返すのは、状態、理由、先頭から一致した長さだけです。完了、停止、置き換え、終了のときに消えます。アプリを起動し直すと、再開はできません。
+- 空白、Unicode、改行はそのまま比べます。一致した長さはUnicodeの文字の単位で数え、サロゲートペアやCRLFの途中では区切りません。人が同じ文字を打ち直したのか、入力が途中で止まったのかは区別できません。**承認する前に、残りの文字を必ず確認してください。**
+- 取り消しや時間切れのあとに届いた結果は捨てます。すでに始まったCOMの呼び出しは、途中で止められません。
 
-## Testing
+## テスト
 
-Run the offline editor, mock UIA and session tests from the project root.
+編集、模擬のUIA、作業の状態のテストは、リポジトリの直下で実行します。
 
 ```sh
 node --test tests/recovery-editor.test.mjs tests/windows-input-verifier.test.mjs tests/ax-windows.test.mjs tests/session.test.mjs tests/voice-input-guard.test.mjs
 node tools/check-recovery-ui.mjs
 ```
 
-The UI test uses local Chromium. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when using an existing installation.
+画面のテストは、PCのChromiumを使います。別の場所のものを使うときは、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` を設定します。
 
-For optional Windows integration checks, use a disposable interactive desktop. These probes launch temporary PowerShell fixtures, change foreground focus and test controls owned by the fixture. They require local script execution to be allowed.
+Windowsの実際の欄で確かめるときは、使い捨てのデスクトップを使ってください。一時的なPowerShellの画面を開き、前面のウィンドウを切り替えて、その中の欄を操作します。スクリプトの実行が許可されている必要があります。
 
 ```powershell
 node tools/check-windows-input-verifier.mjs --probe-edge-cases
@@ -43,4 +43,4 @@ node tools/check-windows-input-verifier.mjs --probe-winforms
 node tools/check-windows-input-verifier.mjs --probe-richedit
 ```
 
-The WPF probe exercises multiple fields, consent scope, occlusion and DPI mapping. A WinForms control may correctly report an unsupported pattern. Fixture results do not establish compatibility with every editor.
+WPFの検査では、複数の欄、許可の範囲、重なり、画面の拡大率を確かめます。WinFormsの欄は「対応していない」と返すことがあり、それで正常です。この結果だけでは、すべての編集ソフトで使えるとは言えません。

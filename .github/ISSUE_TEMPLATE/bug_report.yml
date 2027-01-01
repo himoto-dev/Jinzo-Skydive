@@ -1,44 +1,38 @@
-name: Bug report / 问题反馈
-description: Report a reproducible problem or accessibility barrier. / 反馈故障或无障碍使用困难。
-labels: ["needs triage"]
+name: 不具合の報告
+description: 日本語版で起きた不具合や、使いにくいところを知らせる
 body:
   - type: markdown
     attributes:
       value: |
-        This report is public. Use fictional data and remove secrets and private window contents. [Report security or privacy vulnerabilities privately](https://github.com/Valen-Team/valen-skydive/security/advisories/new).
-        这里的内容会公开。请使用虚构数据，移除密钥和其他窗口的隐私信息。[安全或隐私漏洞请私下报告](https://github.com/Valen-Team/valen-skydive/security/advisories/new)。
-
-        Search existing issues first. If you only suspect a bug from reading code, use the change proposal form.
-        A `confirmed` bug still needs agreement on the fix. To contribute, wait for a maintainer to add `ready for PR`, then comment to claim the work and wait for assignment.
-
-        请先搜索已有 Issue。仅从代码推测、尚未复现的问题请选择“改动建议”。
-        `confirmed` 仅表示已确认故障。如想提交修复，请等维护者标记 `ready for PR` 后留言认领，获分配后再提 PR。
+        ここに書いた内容は、だれでも見られます。見本のデータを使い、APIキー、社内のアドレス、ほかのウィンドウの内容を消してください。
+        安全やプライバシーに関わる問題は、ここに書かず[別の方法で報告](https://github.com/himoto-dev/open-skydive/blob/main/SECURITY.md)してください。
+        英語版でも起きる問題は、[本家](https://github.com/Valen-Team/Valen-Skydive/issues)へ送ってください。
   - type: input
     id: environment
     attributes:
-      label: Version and environment / 版本与环境
-      description: Include the app version or commit, OS or browser and where this happened, such as the browser preview or real desktop. / 请注明版本或提交、系统或浏览器及使用场景，如浏览器预览或真实桌面。
-      placeholder: "v0.7.0 · Windows 11 · desktop / 真实桌面"
+      label: バージョンと環境
+      description: アプリのバージョンかコミット、OS、使ったもの（インストールしたアプリ、ブラウザーのプレビューなど）
+      placeholder: "v0.7.101、Windows 11、インストールしたアプリ"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Minimal reproduction / 最小复现
-      description: Give the shortest steps, a sample instruction and relevant settings or input methods. / 请提供最少的操作步骤、示例指令及相关设置或输入方式。
+      label: 起こし方
+      description: できるだけ短い手順、入力した命令、関係する設定や入力方法
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: Expected behavior, actual result and impact / 预期、实际结果与影响
-      description: What did you expect, what happened and who is affected? / 预期和实际结果有何差异，影响到谁？
+      label: 期待した動きと、実際の動き
+      description: どうなると思っていたか、実際にどうなったか、何に困るか
     validations:
       required: true
   - type: textarea
     id: context
     attributes:
-      label: Evidence / 复现证据
-      description: Give a redacted error or a concrete example of the failure. For accessibility barriers, describe the interaction and any assistive technology used. Screenshots are optional. / 请提供脱敏后的报错或具体出错示例。遇到无障碍使用困难时，可用文字描述操作和使用的辅助技术。截图选填。
+      label: 手がかり
+      description: エラーの文や、起きた例。画面の画像はなくてもかまいません。支援技術を使っているときは、その名前も書いてください
     validations:
       required: true

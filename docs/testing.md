@@ -1,70 +1,95 @@
-# Checking a build
+# 動作の確認
 
-[Run from source](site/en/reference/testing.md) with Node.js 22.12+ and the locked dependencies. Use a graphical session for browser and Electron checks.
+Node.js 22.12以降と、`npm ci` で入れた部品が必要です。ブラウザーとElectronの検査は、画面のある環境で行います。
 
-| Check | Command | Coverage |
+| 検査 | コマンド | 確かめること |
 | --- | --- | --- |
-| Unit and integration | `npm test` | Session state, model adapters, actions, input and speech |
-| Browser | `npm run build:demo` then `npm run test:ui` | Standalone preview, languages, desktop and mobile layouts |
-| Setup | `npm run test:setup` | Electron wizard, connection storage, permissions and upgrades with isolated profiles |
-| Desktop | `npm run test:desktop` | Electron command bar and saved workflow replay |
+| 単体と結合 | `npm test` | 作業の状態、モデルとの接続、操作、入力、音声、日本語の文言と命令 |
+| ブラウザー | `npm run build:demo` のあとに `npm run test:ui` | 単体のプレビュー、各言語の表示、PCとスマートフォンの幅 |
+| 初期設定 | `npm run test:setup` | 初期設定の画面、接続の保存、許可、更新（使い捨ての設定を使います） |
+| デスクトップ | `npm run test:desktop` | 入力欄と、保存したワークフローの再実行 |
 
-For the browser check, install Chromium with `npx playwright-core install chromium` if Chrome is unavailable. The [CI workflow](../.github/workflows/ci.yml) lists platform dependencies. For installer checks see the [release workflow](../.github/workflows/installers.yml).
+日本語だけを手早く確かめるときは、次のコマンドを使います。
 
-## Check the published guides
+```sh
+node --test tests/language-ja.test.mjs tests/japanese.test.mjs
+```
 
-Use the actual installer with disposable data. Follow [Quick start](site/en/start/quickstart.md) and [快速上手](site/zh-Hans/start/quickstart.md). On a clean profile, verify that you can skip microphone access, connect a vision model, mark a target in Guide Only and interrupt with Esc. On an upgraded profile, check the connection, unlock path and selected mode before submitting a task. A browser preview cannot test OS permissions or native input.
+ブラウザーの検査にはChromeが必要です。ないときは `npx playwright-core install chromium` で入れるか、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` にEdgeなどの場所を設定します。
 
-## Isolated Linux input
+OSごとに必要なものは [CIの設定](../.github/workflows/ci.yml)、インストーラーの検査は[インストーラー用の設定](../.github/workflows/installers.yml)にあります。
 
-For the native test, install Xvfb, xauth, xdotool, libXtst and a compositor. Use a dedicated empty display. Never run this against a person's desktop. It moves the actual pointer, writes into a test window and exercises the clipboard.
+**Windowsで `npm test` が失敗するとき。** シンボリックリンクを作る権限がないと、次のテストが失敗します。Windowsの「開発者モード」を有効にするか、CIの結果で確認してください。
+
+- `Qwen3 pack metadata…`
+- `modelFiles rejects symlinks…`
+- `regression #3 & #4…`
+- `resolveVoice enforces strict…`
+- `stageApp --with-voice…`
+
+## 配る前の確認
+
+実際のインストーラーを使い、消えてもよいデータで[はじめかた](getting-started.md)の手順をたどります。
+
+- **新しい環境：** マイクを飛ばせること、画像を読めるモデルにつながること、「案内のみ」で印が付くこと、<kbd>Esc</kbd> で止まること。
+- **更新した環境：** 保存した接続、ロックの解除、選んでいるモードが引き継がれること。作業を頼む前に確認します。
+
+ブラウザーのプレビューでは、OSの許可と実際のマウス・キーボードの操作は確かめられません。
+
+## Linuxでの実際の入力
+
+Xvfb、xauth、xdotool、libXtst、コンポジターを入れます。必ず専用の空の画面で動かしてください。**人が使っている画面では動かさないでください。** 本物のマウスが動き、テスト用のウィンドウに文字が入り、クリップボードも使われます。
 
 ```sh
 xvfb-run -a -s "-screen 0 1440x900x24" sh -c 'xcompmgr -n & SKYDIVE_PRIVATE_XVFB=$DISPLAY npm run test:x11'
 ```
 
-Enabling `SKYDIVE_TEST_MODEL=1` for that test additionally sends the **entire virtual screen** or OCR labels from it to your configured provider. Use a private display containing only the test. It asks the model to mark Save note and verifies the annotation against the actual button. For optional screenshot output set `SKYDIVE_SCREENSHOTS` to an existing local directory outside the repository.
+`SKYDIVE_TEST_MODEL=1` を付けると、**仮想画面の全体**か、そこから読み取った文字が、設定したモデルへ送られます。「Save note」に印を付けるよう頼み、実際のボタンの位置と照らし合わせます。画面の画像を残すときは、`SKYDIVE_SCREENSHOTS` にリポジトリの外にあるフォルダーを指定します。
 
-## Sharing a device report
+<a id="sharing-a-device-report"></a>
 
-A report from a real device helps most in the issue that already tracks that platform or language, such as [Windows 10 and 11](https://github.com/Valen-Team/valen-skydive/issues/144), [Bengali and Hindi](https://github.com/Valen-Team/valen-skydive/issues/145), [packaged Linux on X11](https://github.com/Valen-Team/valen-skydive/issues/195), [native Wayland](https://github.com/Valen-Team/valen-skydive/issues/196) or [live interruptions](https://github.com/Valen-Team/valen-skydive/issues/226). Copy the template below into a comment there and fill in what applies. A [Chinese template](device-report.zh-CN.md) is also available.
+## 端末での結果を報告する
 
-Write one report per test mode. A real device, simulated input and a mock transport measure different things, so keep their results in separate reports. Before posting, remove private screen content, names, API keys and microphone recordings. Describe what the screen showed in words instead.
+実際の端末で試した結果は、次のひな形にまとめます。実機、模擬の入力、模擬の通信では確かめられることが違うので、方法ごとに分けて書いてください。画面の私的な内容、名前、APIキー、録音は載せず、画面に何が出たかを文で説明します。
 
 ```markdown
-### Device report
+### 端末での確認結果
 
-- **OS and version:**
-- **Device:** <!-- model, CPU, RAM -->
-- **App version or commit:**
-- **Build:** <!-- installed package or source checkout -->
-- **Test mode:** <!-- real device, simulated input or mock transport -->
+- **OSとバージョン：**
+- **端末：** <!-- 機種、CPU、メモリー -->
+- **アプリのバージョンかコミット：**
+- **入れ方：** <!-- インストーラー、またはソース -->
+- **試し方：** <!-- 実機、模擬の入力、模擬の通信 -->
 
-**Steps**
+**手順**
 
 1.
 2.
 3.
 
-**Expected behavior:**
+**期待した動き：**
 
-**Actual behavior:**
+**実際の動き：**
 
-**Checks skipped, and why:**
+**確かめなかったことと、その理由：**
 
 <details>
-<summary>Optional details</summary>
+<summary>そのほかの情報（任意）</summary>
 
-- **Display scaling:** <!-- for example 150% on the main display -->
-- **Display server:** <!-- X11, native Wayland or XWayland -->
-- **Speech language and input mode:** <!-- for example Mandarin with push-to-talk, or typed commands -->
+- **画面の拡大率：** <!-- 例：メインの画面が150% -->
+- **表示のしくみ（Linux）：** <!-- X11、Wayland、XWayland -->
+- **音声の言語と入力方法：** <!-- 例：日本語で「押して話す」、文字入力 -->
 
 </details>
 ```
 
-## Replaying Mandarin on Linux
+英語版でも起きる問題は、本家の同じ内容のIssueにコメントすると役に立ちます。[Windows 10と11](https://github.com/Valen-Team/valen-skydive/issues/144)、[X11のLinux](https://github.com/Valen-Team/valen-skydive/issues/195)、[Wayland](https://github.com/Valen-Team/valen-skydive/issues/196)、[作業中の割り込み](https://github.com/Valen-Team/valen-skydive/issues/226)があります。
 
-On a disposable Ubuntu desktop, install the DEB built from this checkout with the bundled `zh-en` pack. Install Node 24, Xvfb, xauth, SoX and eSpeak NG. Run from the repository root. The test synthesizer stays outside the application.
+<a id="replaying-mandarin-on-linux"></a>
+
+## Linuxでの中国語音声の再生テスト
+
+使い捨てのUbuntuに、このソースから `zh-en` パックを同梱して作ったDEBを入れます。Node 24、Xvfb、xauth、SoX、eSpeak NGも必要です。リポジトリの直下で実行します。テスト用の音声合成は、アプリには入りません。
 
 ```sh
 set -eu
@@ -77,9 +102,9 @@ tar -xjf "$work/tts.tar.bz2" -C "$work"
 SKYDIVE_SPEECH_WARMUP=0 SKYDIVE_TEST_KOKORO="$work/$model" xvfb-run -a node tools/check-linux-speech.mjs
 ```
 
-## DeepSeek screenshot and OCR comparison
+## DeepSeekの画像入力と文字認識の比較
 
-Create a synthetic image with FFmpeg and drawtext. The command below makes billable requests with `DEEPSEEK_API_KEY`. It sends the JPEG directly to DeepSeek, then uses the same model with fresh local OCR text. It alternates the order between rounds. Add `--proxy` to measure the configured text gateway separately. Only that last option sends OCR text to the gateway. Each successful run checks one click proposal against the known rectangle without executing it.
+FFmpeg（drawtext付き）で合成の画像を作ります。**下のコマンドは `DEEPSEEK_API_KEY` を使い、料金がかかります。** 画像をそのまま送る方法と、このPCで読み取った文字を送る方法を、順番を入れ替えながら同じモデルで比べます。`--proxy` を付けると、設定した中継サーバーも別に測ります。中継サーバーに文字が送られるのは、このときだけです。1回ごとに、提案されたクリックが正しい位置かを調べます。実際のクリックはしません。
 
 ```sh
 mkdir -p out
@@ -87,7 +112,7 @@ ffmpeg -f lavfi -i "color=c=0xeff3f9:s=1000x600,drawbox=x=80:y=240:w=390:h=150:c
 node tools/benchmark-deepseek-input.mjs --env .env --image out/slots.jpg --rounds 4
 ```
 
-## Previous releases
+## 以前のバージョン
 
 <a id="single-model-voice-replay"></a>
 <a id="live-interruption-and-windows-typing-recovery"></a>
@@ -95,4 +120,4 @@ node tools/benchmark-deepseek-input.mjs --env .env --image out/slots.jpg --round
 <a id="voice-control-of-a-separate-chromium-browser"></a>
 <a id="streaming-navigation-disturbances-and-spoken-corrections"></a>
 
-Use the [v0.6.7 test instructions](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/testing.md) with the corresponding checkout for historical voice and browser replays.
+以前の音声とブラウザーの再生テストは、本家の [v0.6.7の説明](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/testing.md)と、同じバージョンのソースを使ってください。

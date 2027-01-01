@@ -5,99 +5,82 @@
   </picture>
 </p>
 
-<h3 align="center">The interruptible open-source AI desktop assistant · macOS, Windows &amp; Linux</h3>
+<h3 align="center">いつでも止められる、オープンソースのAIデスクトップアシスタント（日本語版）</h3>
 
 <p align="center">
-  Speak or type a task in the floating bar. Ask for a visual hint, approve each step or take over with <kbd>Esc</kbd>.
+  画面に浮かぶ入力欄に、やりたいことを話すか入力します。<br>
+  場所を教えてもらうだけでも、1手順ずつ承認しても使えます。<kbd>Esc</kbd> を押せば、いつでも自分の操作に戻れます。
 </p>
 
 <p align="center">
-  <a href="https://github.com/Valen-Team/valen-skydive/releases/latest"><img src="https://img.shields.io/github/v/release/Valen-Team/valen-skydive?color=3964FE" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%C2%B7%20Notarized-34C759?logo=apple&amp;logoColor=white" alt="macOS Apple Silicon Notarized">
-  <img src="https://img.shields.io/badge/Windows-x64-0078D4" alt="Windows x64">
-  <img src="https://img.shields.io/badge/Linux-X11%20%7C%20Wayland-E95420?logo=linux&amp;logoColor=white" alt="Linux X11 | Wayland">
-  <a href="https://github.com/Valen-Team/valen-skydive/actions/workflows/ci.yml"><img src="https://github.com/Valen-Team/valen-skydive/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-555555" alt="Apache 2.0"></a>
+  <a href="docs/install.md"><strong>インストール</strong></a> ·
+  <a href="docs/getting-started.md"><strong>はじめかた</strong></a> ·
+  <a href="docs/models-and-privacy.md">モデルとプライバシー</a> ·
+  <a href="docs/maintenance.md">リポジトリの管理</a> ·
+  <a href="https://github.com/Valen-Team/Valen-Skydive">本家（英語・中国語）</a>
 </p>
 
-<a id="download"></a>
+<p align="center"><img src="docs/media/ja/review.png" width="640" alt="「送信」をクリックする前に、承認かキャンセルかを選ぶ画面"></p>
+
+このリポジトリは、[Valen Team](https://github.com/Valen-Team) の [Valen Skydive](https://github.com/Valen-Team/Valen-Skydive) v0.7.1 をもとにした日本語版です。画面、トレイのメニュー、エラーの説明、音声と文字の短い命令、Windows用インストーラーを日本語にしています。
+
 <a id="first-run"></a>
 
-<p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="https://valen-team.github.io/valen-skydive/start/packaging/"><strong>Download</strong></a> ·
-  <a href="https://valen-team.github.io/valen-skydive/start/quickstart/">Quick start</a> ·
-  <a href="https://valen-team.github.io/valen-skydive/demo/?lang=en">Browser preview</a> ·
-  <a href="https://valen-team.github.io/valen-skydive/">Docs</a>
-</p>
+## 使いはじめる
 
-<a id="product-demo"></a>
+画面を見て操作するには、**画像を読めるモデル**が必要です。次のどれかを用意してください。
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-070-en-dark.gif">
-    <img src="docs/media/hero-070-en-light.gif" width="100%" alt="Valen Skydive in action: comparing supplier quotes in Chrome, drafting an email in Mail with the blue virtual pointer, intercepting Send via Esc, and redirecting to Save Draft.">
-  </picture>
-</p>
-
-## First run
-
-The desktop app needs a vision model. Use a signed-in CLI, connect an API or run a model locally with Ollama or LM Studio. Built-in Mandarin and English speech recognition runs locally. You can skip microphone access and type.
-
-Start by [finding the reload button](https://valen-team.github.io/valen-skydive/start/quickstart/#first-task). Then try a task in your own apps.
-
-| Goal | Try saying |
+| 用意するもの | 画面の画像が送られる先 |
 | --- | --- |
-| Learn a new tool | Circle the button that exports this chart as SVG. I'll click it myself. |
-| Compare two windows | Compare the two quotes on the left and fill in delivery dates and prices including tax in the table on the right. |
-| Change course | Press Esc, then type “Keep just the delivery dates and save a draft.” |
+| 自分のPCのOllamaまたはLM Studio | 自分のPC |
+| 社内のモデルサーバー（vLLMなど） | 社内のサーバー |
+| CodexやClaude CodeなどのCLIのアカウント | そのサービス |
+| OpenAI、Anthropic、GoogleなどのAPIキー | そのサービス |
 
-<a id="connections"></a>
-<a id="privacy"></a>
+マイクがなくても、文字の入力だけで使えます。日本語の音声認識はPCの中で動きます（198 MBの音声パックが別に必要です）。
 
-**Check the mode and shared area before sending a task.** Fresh installs start in Auto-run. Cloud providers can receive screenshots even in Guide Only. [Models, permissions and privacy](https://valen-team.github.io/valen-skydive/start/models-and-privacy/) · [All downloads and checksums](https://github.com/Valen-Team/valen-skydive/releases/latest)
+| やりたいこと | 言い方の例 |
+| --- | --- |
+| 新しいソフトの使い方を知りたい | このグラフをSVGで書き出すボタンに印を付けて。クリックは自分でします |
+| 2つの画面を見比べたい | 左の見積もり2通を比べて、納期と税込価格を右の表に入力して |
+| 途中で変えたい | <kbd>Esc</kbd> を押してから「納期だけ残して、下書きとして保存して」 |
+
+最初の1回は、[再読み込みボタンを見つける練習](docs/getting-started.md#first-task)がおすすめです。
+
+## 使う前に確認すること
+
+- **今のモードを確認してください。** 新しくインストールした直後は「自動で実行」です。
+- **日本語のボタンでは、自動の確認が出ないことがあります。** 「自動で実行」で操作の前に確認が入るのは、主に英語と中国語のボタン名です。送信・削除・支払いなどを含む作業では、「手順ごとに確認」を選んでください。
+- **「案内のみ」でも画面の画像は送られます。** 外部のサービスに接続しているときは、見せたくないウィンドウを閉じるか、[見せる範囲を選んで](docs/models-and-privacy.md#privacy-policy)ください。
+
+<p align="center"><img src="docs/media/ja/modes.png" width="640" alt="モードの一覧。手順ごとに確認、自動で実行、案内のみ"></p>
 
 <a id="build"></a>
 
-## For developers
+## 開発する人へ
 
-[Run from source](https://valen-team.github.io/valen-skydive/reference/testing/) · [Test a build](docs/testing.md) · [Build installers](docs/packaging.md#build-from-source) · [Performance archive](docs/performance.md)
+Node.js 22.12以降とnpmが必要です。
+
+```sh
+git clone https://github.com/himoto-dev/open-skydive.git
+cd open-skydive
+npm ci
+npx install-electron
+npm start
+```
+
+[動作の確認](docs/testing.md) · [インストーラーの作成](docs/packaging.md) · [変更を送る](CONTRIBUTING.md) · [リポジトリの管理](docs/maintenance.md) · [計測の記録](docs/performance.md)
 
 <a id="mcp"></a>
 
-**[Standalone MCP](https://valen-team.github.io/valen-skydive/start/mcp/)** runs from source and can capture your entire screen independently of the desktop app's workspace selection. To share a region, crop the image first and pass it as `image_path`. [Agent setup](skills/valen-skydive/SKILL.md)
+Codexなどのコーディング用エージェントから使うときは、[単体のMCPサーバー](docs/mcp.md)を登録します。こちらは画面全体を撮影でき、デスクトップアプリで選んだ範囲は効きません。
 
-<a id="more-from-valen-team"></a>
+## 問い合わせ
 
-[Valen-Decision](https://github.com/Valen-Team/Valen) · [Roller](https://github.com/Valen-Team/Roller) · [Hugging Face Space](https://huggingface.co/spaces/Valen-Team/Valen-Skydive)
+- 日本語の表示、日本語の命令、このリポジトリのインストーラーの問題は、[変更を送る](CONTRIBUTING.md)をご覧ください。
+- 英語版でも起きる問題や新機能の提案は、[本家のIssue](https://github.com/Valen-Team/Valen-Skydive/issues)へ英語か中国語で送ってください。
+- 安全やプライバシーに関わる問題は、[公開せずに報告](SECURITY.md)してください。
 
-## Community & Contributions
+## ライセンス
 
-**What desktop task would you hand over next?** [Report a bug or suggest a feature](https://github.com/Valen-Team/valen-skydive/issues/new/choose) (please use sample data and redact private details from screenshots).
-
-**[Start with an issue](CONTRIBUTING.md#issue-first).** Wait for a maintainer to mark it `ready for PR`, then comment to claim the work and wait for assignment. Keep at most two PRs awaiting review. The guide lists exceptions.
-
-[Contributing guide](CONTRIBUTING.md) · [Pull requests](https://github.com/Valen-Team/valen-skydive/pulls) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md) · [Discord](https://discord.gg/TcVX8ks7bw) · [WeChat Group](https://valen-team.github.io/community/)
-
-Valen Skydive is an independent, open-source alternative to [OpenAI Skydive](https://openai.com/index/meet-skydive/) by [Valen Team](https://github.com/Valen-Team), with no affiliation with OpenAI. [Technical observations](docs/observations.md) · [Apache 2.0 license](LICENSE)
-
-<a id="contributors"></a>
-<a href="https://github.com/Valen-Team/valen-skydive/graphs/contributors">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Valen-Team/valen-skydive/contributor-cards/contributors-en-dark.svg">
-    <img src="https://raw.githubusercontent.com/Valen-Team/valen-skydive/contributor-cards/contributors-en-light.svg" width="1080" alt="Valen Skydive contributors">
-  </picture>
-</a>
-
-<details>
-<summary>Contributor profiles</summary>
-
-[View the latest list of contributor profiles](https://github.com/Valen-Team/valen-skydive/tree/contributor-cards)
-
-<!-- profiles:start -->
-
-[@Liuziyu77](https://github.com/Liuziyu77) · [@SYuan03](https://github.com/SYuan03) · [@yuhangzang](https://github.com/yuhangzang) · [@qiaowoo](https://github.com/qiaowoo) · [@caseclose](https://github.com/caseclose) · [@FreeCodeBaby](https://github.com/FreeCodeBaby) · [@nickhuuu](https://github.com/nickhuuu) · [@wenkangwei](https://github.com/wenkangwei) · [@yumestk](https://github.com/yumestk) · [@brixtonpham](https://github.com/brixtonpham) · [@Yihao-Xu-777](https://github.com/Yihao-Xu-777) · [@o0stinger0o](https://github.com/o0stinger0o) · [@cbbtoagi](https://github.com/cbbtoagi) · [@Aaryanxvi](https://github.com/Aaryanxvi) · [@hailong-oki](https://github.com/hailong-oki) · [@jigs1188](https://github.com/jigs1188) · [@ARG-NILLS](https://github.com/ARG-NILLS) · [@bartoopl](https://github.com/bartoopl) · [@xjackzenvey](https://github.com/xjackzenvey) · [@AmeyaP25](https://github.com/AmeyaP25) · [@lliooly](https://github.com/lliooly) · [@CHiSwsz](https://github.com/CHiSwsz) · [@raysun0501](https://github.com/raysun0501) · [@jusbenny0](https://github.com/jusbenny0) · [@abddba1313-art](https://github.com/abddba1313-art) · [@fazal-bhinder](https://github.com/fazal-bhinder) · [@jay23606](https://github.com/jay23606) · [@AbhijitK20](https://github.com/AbhijitK20) · [@Abdullah-5603](https://github.com/Abdullah-5603) · [@Torch4084](https://github.com/Torch4084) · [@layneyu](https://github.com/layneyu) · [@Gamedirection](https://github.com/Gamedirection) · [@SVolsa](https://github.com/SVolsa) · [@nabeelbaghoor](https://github.com/nabeelbaghoor) · [@JayChauhan2](https://github.com/JayChauhan2) · [@pabbl](https://github.com/pabbl)
-
-<!-- profiles:end -->
-
-</details>
+[Apache License 2.0](LICENSE) です。著作権は本家の [Valen Team](https://github.com/Valen-Team) と[貢献者の皆さん](https://github.com/Valen-Team/Valen-Skydive/graphs/contributors)にあります。本家は [OpenAI Skydive](https://openai.com/index/meet-skydive/) に代わる独立したオープンソースのソフトで、OpenAIとは関係ありません。この日本語版は、Valen Teamが公式に提供するものではありません。

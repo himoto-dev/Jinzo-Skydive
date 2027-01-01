@@ -75,9 +75,9 @@
 
 **你最想交给它哪件事？** 欢迎[反馈问题或提出功能建议](https://github.com/Valen-Team/valen-skydive/issues/new/choose)（请使用示例数据，并遮挡截图中的隐私信息）。
 
-**[先提 Issue](CONTRIBUTING.md#先提-issue)。** 请等维护者标记 `ready for PR` 后留言认领，获分配后再提 PR。每人同时待审的 PR 最多两个，例外情况见贡献指南。
+**[先提 Issue](https://github.com/Valen-Team/Valen-Skydive/blob/main/CONTRIBUTING.md#先提-issue)。** 请等维护者标记 `ready for PR` 后留言认领，获分配后再提 PR。每人同时待审的 PR 最多两个，例外情况见贡献指南。
 
-[贡献指南](CONTRIBUTING.md#简体中文) · [Pull Request](https://github.com/Valen-Team/valen-skydive/pulls) · [行为准则](CODE_OF_CONDUCT.md#简体中文) · [私下报告安全漏洞](SECURITY.md#私下报告安全漏洞) · [Discord](https://discord.gg/TcVX8ks7bw) · [微信交流群](https://valen-team.github.io/zh-Hans/community/)
+[贡献指南](https://github.com/Valen-Team/Valen-Skydive/blob/main/CONTRIBUTING.md#简体中文) · [Pull Request](https://github.com/Valen-Team/valen-skydive/pulls) · [行为准则](https://github.com/Valen-Team/Valen-Skydive/blob/main/CODE_OF_CONDUCT.md#简体中文) · [私下报告安全漏洞](https://github.com/Valen-Team/Valen-Skydive/blob/main/SECURITY.md#私下报告安全漏洞) · [Discord](https://discord.gg/TcVX8ks7bw) · [微信交流群](https://valen-team.github.io/zh-Hans/community/)
 
 Valen Skydive 是 [Valen Team](https://github.com/Valen-Team) 独立开发的 [OpenAI Skydive](https://openai.com/index/meet-skydive/) 开源替代方案，与 OpenAI 无隶属关系。[技术观察与局限](docs/observations.md) · [Apache 2.0 许可证](LICENSE)
 

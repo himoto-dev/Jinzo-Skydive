@@ -1,36 +1,36 @@
-# Performance archive
+# 計測の記録
 
-These measurements predate the 0.7 desktop redesign. The [original report at v0.6.7](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md) preserves trial tables, configurations, failures and reproduction instructions. Use the matching checkout to repeat an experiment.
+ここにあるのは、0.7で画面を作り直す前に**本家が測った記録**です。日本語版や、社内のモデルで測った値ではありません。試行ごとの表、設定、失敗、再現の手順は、本家の[v0.6.7の報告](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md)に残っています。同じ実験をするときは、そのバージョンのソースを使ってください。
 
-## 30-task public benchmark
+## 30種類の作業での比較
 
-The same Mac ran v0.6.2 and the feature tree after [#165](https://github.com/Valen-Team/valen-skydive/pull/165). The baseline did not support 14 tasks. The suite used 10 controlled fixtures and 20 simulated protocols. Neither count measures end-to-end success on a live desktop.
+同じMacで、v0.6.2と、[#165](https://github.com/Valen-Team/valen-skydive/pull/165) を入れたあとのソースを動かしました。v0.6.2は14種類の作業に対応していません。内訳は、決まった画面を使うものが10種類、通信を模擬したものが20種類です。どちらも、実際のデスクトップで最後まで成功する割合を表すものではありません。
 
-| Category | Tasks | v0.6.2 passed | After #165 passed | Evidence |
+| 種類 | 作業の数 | v0.6.2で成功 | #165のあとで成功 | 確かめ方 |
 | --- | ---: | ---: | ---: | --- |
-| Local short voice commands | 5 | 5 | 5 | 4 controlled fixtures, 1 simulated protocol |
-| Control numbers and duplicate names | 5 | 0 | 5 | 5 simulated protocols |
-| Single-step visual or control grounding | 5 | 3 | 5 | 1 controlled fixture, 4 simulated protocols |
-| Pauses, self-repair and cancellation | 5 | 5 | 5 | 3 controlled fixtures, 2 simulated protocols |
-| Multi-step tasks and workflow replay | 6 | 3 | 6 | 6 simulated protocols |
-| Guided walkthroughs and background search | 4 | 0 | 4 | 2 controlled fixtures, 2 simulated protocols |
-| **Total** | **30** | **16** | **30** | **0 failures in either run. Only v0.6.2 had unsupported tasks (14).** |
+| PC内で動く短い音声命令 | 5 | 5 | 5 | 決まった画面4、模擬1 |
+| 番号表示と、同じ名前の項目 | 5 | 0 | 5 | 模擬5 |
+| 1手順の、画像や項目からの位置決め | 5 | 3 | 5 | 決まった画面1、模擬4 |
+| 間、言い直し、取り消し | 5 | 5 | 5 | 決まった画面3、模擬2 |
+| 複数の手順と、ワークフローの再実行 | 6 | 3 | 6 | 模擬6 |
+| 手順の案内と、裏での検索 | 4 | 0 | 4 | 決まった画面2、模擬2 |
+| **合計** | **30** | **16** | **30** | **どちらも失敗は0。v0.6.2の残り14は未対応** |
 
-[Test conditions and latency percentiles](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md#same-machine-macos-measurements)
+[測定の条件と、応答時間の分布](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md#same-machine-macos-measurements)
 
-## Duplex controls
+## 話しながらの操作
 
 <a id="decision-providers"></a>
 <a id="decision-benchmark"></a>
 <a id="desktop-measurements"></a>
 
-- [Browser timing](benchmarks/duplex-streaming.json) and [continuous voice](benchmarks/continuous-voice.json) separate first action from task completion.
-- [Decision trials](benchmarks/dual-decision.json) include failures. [Original provider comparison](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md#decision-benchmark) · [中文实验记录](dual-decision.zh-CN.md)
-- [Streaming navigation](benchmarks/streaming-navigation.json) distinguishes reaching the destination from verifying the result. [中文实验记录](streaming-planner.zh-CN.md)
+- [ブラウザーでの時間](benchmarks/duplex-streaming.json)と[続けて話したとき](benchmarks/continuous-voice.json)は、最初の操作までの時間と、作業が終わるまでの時間を分けています。
+- [判断用モデルの試行](benchmarks/dual-decision.json)には、失敗も入っています。[2つのモデルを使う方式の記録](dual-decision.md) · [本家でのサービスの比較](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md#decision-benchmark)
+- [ページの移動](benchmarks/streaming-navigation.json)は、目的の画面に着いたことと、結果を確認できたことを分けています。[1手ずつ計画する方式の記録](streaming-planner.md)
 
-## Earlier measurements
+## さらに前の計測
 
 <a id="single-model-voice"></a>
 <a id="last-voiced-packet-to-first-action"></a>
 
-The original experiments report latency from different starting points. Compare the [last voiced packet to first action](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md#last-voiced-packet-to-first-action) separately from [image to proposed click](benchmark.md). For X11 timings and speech data, see the [raw records](benchmarks/).
+以前の実験は、時間を測り始める位置がそれぞれ違います。[話し終わってから最初の操作まで](https://github.com/Valen-Team/valen-skydive/blob/v0.6.7/docs/performance.md#last-voiced-packet-to-first-action)と、[画像を渡してからクリックの提案まで](benchmark.md)は、分けて比べてください。X11の時間と音声のデータは、[元の記録](benchmarks/)にあります。

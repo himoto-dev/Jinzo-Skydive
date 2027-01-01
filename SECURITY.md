@@ -1,29 +1,22 @@
-# Reporting a vulnerability in Valen Skydive
+# 安全に関わる問題の報告
 
-[简体中文](#私下报告安全漏洞)
+**公開のIssue、ディスカッション、PRには、詳しい内容を書かないでください。**
 
-[**Report a vulnerability privately on GitHub**](https://github.com/Valen-Team/valen-skydive/security/advisories/new)
+| 問題 | 報告先 |
+| --- | --- |
+| 英語版でも起きる問題（承認なしの操作、範囲外の画面の送信など） | [本家の非公開フォーム](https://github.com/Valen-Team/valen-skydive/security/advisories/new)。GitHubにサインインし、英語か中国語で書いて **Submit report** を押します |
+| 日本語版だけの問題（日本語の命令、訳の誤り、日本語版のインストーラーや更新） | このリポジトリの管理者に、公開されない方法で直接伝えてください |
 
-Sign in to GitHub, fill out the form, and select **Submit report**. Please keep vulnerability details out of public issues, discussions, and pull requests.
+どちらか分からないときは、先にこのリポジトリの管理者へ伝えてください。
 
-### What to include
+## 書いてほしいこと
 
-- The Valen Skydive version or commit, operating system, and any relevant settings or permissions.
-- The steps to reproduce the issue using sample data, what you expected, and what happened.
-- The potential impact, such as an action taken without approval or a screenshot shared unexpectedly.
+- アプリのバージョンかコミット、OS、関係する設定や許可
+- 見本のデータを使った再現の手順、期待した動き、実際の動き
+- 起こりうる影響（例：承認していない操作が実行された、画面が意図せず送られた）
 
-Before attaching logs, screenshots, or recordings, remove API keys, session tokens, personal information, and private content from other windows.
+記録、画面の画像、録画を付ける前に、APIキー、トークン、個人の情報、ほかのウィンドウの内容を消してください。
 
-## 私下报告安全漏洞
+## 知っておいてほしいこと
 
-[**通过 GitHub 私下提交漏洞报告**](https://github.com/Valen-Team/valen-skydive/security/advisories/new)
-
-登录 GitHub，填写表单后点击 **Submit report**。请勿在公开的 Issue、讨论或 PR 中披露漏洞细节。
-
-### 建议提供的信息
-
-- Valen Skydive 版本号或提交哈希、操作系统，以及相关设置或权限。
-- 使用示例数据复现问题的步骤、预期结果和实际结果。
-- 可能造成的影响，例如未经批准就执行了操作，或意外分享了屏幕截图。
-
-附上日志、截图或录屏前，请移除 API 密钥、会话令牌、个人信息，以及其他窗口中的私密内容。
+「自動で実行」で操作の前に確認が入るのは、主に英語と中国語のボタン名です。日本語の「送信」「削除」「購入」などは、確認なしで実行されます。これは既知の動きです。避けるには[「手順ごとに確認」](docs/models-and-privacy.md#approval)を使います。
