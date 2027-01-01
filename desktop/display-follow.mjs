@@ -167,3 +167,31 @@ export async function waitForOpenedAppDisplay({
     await sleep(Math.min(pollMs, Math.max(1, timeoutMs - elapsed)), signal)
   }
 }
+
+// A task can open an app itself, for example from the Start menu. When the window
+// lands on another display the planner keeps seeing the old one and opens the app
+// again and again. Look at the display the window opened on before the next frame.
+export function createOpenedWindowFollow({ getControl, getDisplays, canFollow, switchDisplay }) {
+  let last = null
+  return {
+    // `focus` is the window in front before the action, or null when the action cannot open one.
+    acted(task, focus) {
+      last = task && focus != null ? { task, focus } : null
+    },
+    follow(task) {
+      const control = getControl()
+      if (!control || last?.task !== task || !canFollow()) return false
+      const opened = control.focusToken()
+      if (opened == null || opened === last.focus) return false
+      const anywhere = { crossDisplay: true }
+      // Closing or minimizing a window also brings another one to the front.
+      if (!control.targetWindowBounds(last.focus, anywhere)) return false
+      const rect = control.targetWindowBounds(opened, anywhere)
+      const display = findDisplayForWindowRect(getDisplays(), rect, control.display)
+      if (display?.id == null || String(display.id) === String(control.display?.id)) return false
+      if (!switchDisplay(display.id)) return false
+      control.target = opened
+      return true
+    },
+  }
+}

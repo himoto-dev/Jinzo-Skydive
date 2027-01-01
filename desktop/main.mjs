@@ -80,6 +80,7 @@ import {
 } from './virtual-pointer.mjs'
 import {
   canAutoFollowDisplay,
+  createOpenedWindowFollow,
   findDisplayForWindowRect,
   waitForOpenedAppDisplay,
 } from './display-follow.mjs'
@@ -552,6 +553,19 @@ function followCursorDisplayIfUnlocked(reason = 'wake-follow-cursor') {
   return switchActiveDisplay(wakeDisplay.id, { reason })
 }
 
+const openedWindow = createOpenedWindowFollow({
+  getControl: () => control,
+  getDisplays: () => getDisplaysList(screen),
+  canFollow: () =>
+    canAutoFollowDisplay({
+      hasControl: Boolean(control && !control.closed),
+      region: session.config.region,
+      pendingRegion: pendingWorkspaceRegion,
+      backend: control?.capabilities?.backend,
+    }),
+  switchDisplay: (id) => switchActiveDisplay(id, { reason: 'task-open-follow' }),
+})
+
 const host = {
   hasVisibleProgress,
   hasSmallUpdate,
@@ -811,6 +825,7 @@ const host = {
   },
   async plan(task, signal) {
     const started = performance.now()
+    openedWindow.follow(session.task)
     const provider = selectModel(config, task.config.modelSlot)
     if (task.config.mode === 'vision' && provider.textOnly) {
       const scene = await textScene(signal, task)
@@ -870,6 +885,7 @@ const host = {
       const focusBefore = settle && mayLaunchApp ? focusToken() : null
       const owner = control
       const task = session.task
+      openedWindow.acted(task, focusBefore)
       if (process.platform === 'darwin' && a.name === 'type' && task?.recovering && task.interruptedInput) {
         const interrupted = task.interruptedInput
         verifyAx = {
