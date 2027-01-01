@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/wordmark-dark.svg">
-    <img src="docs/media/wordmark.svg" width="288" alt="Valen Skydive">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/ja/wordmark-dark.svg">
+    <img src="docs/media/ja/wordmark.svg" width="288" alt="Jinzo-Skydive">
   </picture>
 </p>
 
@@ -22,7 +22,7 @@
 
 <p align="center"><img src="docs/media/ja/review.png" width="640" alt="「送信」をクリックする前に、承認かキャンセルかを選ぶ画面"></p>
 
-このリポジトリは、[Valen Team](https://github.com/Valen-Team) の [Valen Skydive](https://github.com/Valen-Team/Valen-Skydive) v0.7.1 をもとにした日本語版です。画面、トレイのメニュー、エラーの説明、音声と文字の短い命令、Windows用インストーラーを日本語にしています。
+Jinzo-Skydiveは、[Valen Team](https://github.com/Valen-Team) の [Valen Skydive](https://github.com/Valen-Team/Valen-Skydive) v0.7.1 をもとにした日本語版です。画面、トレイのメニュー、エラーの説明、音声と文字の短い命令、Windows用インストーラーを日本語にしています。
 
 <a id="first-run"></a>
 
@@ -62,8 +62,8 @@
 Node.js 22.12以降とnpmが必要です。
 
 ```sh
-git clone https://github.com/himoto-dev/open-skydive.git
-cd open-skydive
+git clone https://github.com/himoto-dev/Jinzo-Skydive.git
+cd Jinzo-Skydive
 npm ci
 npx install-electron
 npm start

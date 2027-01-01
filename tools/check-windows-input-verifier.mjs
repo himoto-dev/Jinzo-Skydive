@@ -143,7 +143,7 @@ public static class Win32Fg {
 "@
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "ValenSkydive178Probe"
+$form.Text = "JinzoSkydive178Probe"
 $form.Width = 520
 $form.Height = 260
 $form.StartPosition = "CenterScreen"
@@ -422,7 +422,7 @@ Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 
 $win = New-Object System.Windows.Window
-$win.Title = "ValenSkydive178WpfTarget"
+$win.Title = "JinzoSkydive178WpfTarget"
 $win.Width = 520; $win.Height = 290
 $win.Left = 100; $win.Top = 100
 $win.Topmost = $true
@@ -458,7 +458,7 @@ $panel.Children.Add($tbPwd) | Out-Null
 $win.Content = $panel
 
 $appr = New-Object System.Windows.Window
-$appr.Title = "ValenSkydive178ApprovalDialog"
+$appr.Title = "JinzoSkydive178ApprovalDialog"
 $appr.Width = 360; $appr.Height = 160
 $appr.Left = 700; $appr.Top = 140
 $appr.Topmost = $true
@@ -468,7 +468,7 @@ $apprBtn.Width = 100; $apprBtn.Height = 32
 $appr.Content = $apprBtn
 
 $occ = New-Object System.Windows.Window
-$occ.Title = "ValenSkydive178Occluder"
+$occ.Title = "JinzoSkydive178Occluder"
 $occ.Width = 220; $occ.Height = 80
 $occ.WindowStyle = [System.Windows.WindowStyle]::None
 $occ.ShowActivated = $false

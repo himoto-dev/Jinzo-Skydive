@@ -24,9 +24,9 @@ test('package-desktop CLI argument parsing preserves default tar.gz and supports
   assert.deepEqual(parsePackageArgs(['--tar']), { tar: true, appimage: false })
   assert.deepEqual(parsePackageArgs(['--tar', '--appimage']), { tar: true, appimage: true })
   assert.throws(() => parsePackageArgs(['--unknown']), /Unknown option/)
-  assert.equal(appImageFilename('0.6.1'), 'Open-Skydive-0.6.1-x86_64.AppImage')
+  assert.equal(appImageFilename('0.6.1'), 'Jinzo-Skydive-0.6.1-x86_64.AppImage')
   assert.match(renderAppRun(), /^#!\/bin\/sh\n/)
-  assert.match(renderAppRun(), /exec "\$APP_DIR\/open-skydive" "\$@"/)
+  assert.match(renderAppRun(), /exec "\$APP_DIR\/jinzo-skydive" "\$@"/)
   assert.match(renderDesktopEntry('0.6.1'), /X-AppImage-Version=0\.6\.1/)
 })
 
@@ -55,7 +55,7 @@ test('Linux x64 AppImage AppDir packaging structure, staged runtime manifest, an
     const bundleDir = join(temp, 'bundle')
     const appDirInsideBundle = join(bundleDir, 'resources/app')
     mkdirSync(bundleDir, { recursive: true })
-    writeFileSync(join(bundleDir, 'open-skydive'), '#!/bin/sh\nprintf "%s" "$LD_LIBRARY_PATH"\n', { mode: 0o755 })
+    writeFileSync(join(bundleDir, 'jinzo-skydive'), '#!/bin/sh\nprintf "%s" "$LD_LIBRARY_PATH"\n', { mode: 0o755 })
     writeFileSync(join(bundleDir, 'install-voice'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
 
     process.env.SKYDIVE_NATIVE_MODULES = native
@@ -64,7 +64,7 @@ test('Linux x64 AppImage AppDir packaging structure, staged runtime manifest, an
       assert.ok(stagedFiles.includes(normalize(file)), file)
 
     // 3. Populate and verify AppDir structure.
-    const appDir = join(temp, 'Open-Skydive.AppDir')
+    const appDir = join(temp, 'Jinzo-Skydive.AppDir')
     populateAppDir({ appDir, bundleDir, version: manifest.version })
     assert.deepEqual(verifyAppDir(appDir, { version: manifest.version, expectedAppFiles: stagedFiles }), { ok: true })
     if (process.platform !== 'win32') {
@@ -72,15 +72,15 @@ test('Linux x64 AppImage AppDir packaging structure, staged runtime manifest, an
       assert.ok((statSync(appRun).mode & 0o111) !== 0)
       for (const path of ['', '/usr/local/lib']) {
         const output = execFileSync(appRun, { env: { PATH: process.env.PATH, LD_LIBRARY_PATH: path }, encoding: 'utf8' })
-        assert.equal(output, [join(appDir, 'usr/lib/open-skydive'), path].filter(Boolean).join(':'))
+        assert.equal(output, [join(appDir, 'usr/lib/jinzo-skydive'), path].filter(Boolean).join(':'))
       }
       chmodSync(appRun, 0o644)
       assert.throws(() => verifyAppDir(appDir), /not executable: AppRun/)
       chmodSync(appRun, 0o755)
     }
-    assert.ok(existsSync(join(appDir, 'usr/lib/open-skydive/resources/app/desktop/wayland-portal.py')))
-    assert.ok(existsSync(join(appDir, 'usr/lib/open-skydive/resources/app/node_modules/@koromix/koffi-linux-x64/linux_x64/koffi.node')))
-    assert.ok(existsSync(join(appDir, 'usr/lib/open-skydive/resources/app/node_modules/sherpa-onnx-linux-x64/libonnxruntime.so.1')))
+    assert.ok(existsSync(join(appDir, 'usr/lib/jinzo-skydive/resources/app/desktop/wayland-portal.py')))
+    assert.ok(existsSync(join(appDir, 'usr/lib/jinzo-skydive/resources/app/node_modules/@koromix/koffi-linux-x64/linux_x64/koffi.node')))
+    assert.ok(existsSync(join(appDir, 'usr/lib/jinzo-skydive/resources/app/node_modules/sherpa-onnx-linux-x64/libonnxruntime.so.1')))
 
     // 4. Mock appimagetool and verify atomic delivery + .sha256 sidecar.
     const mockToolDir = join(temp, 'bin')
@@ -120,15 +120,15 @@ test('Linux x64 AppImage AppDir packaging structure, staged runtime manifest, an
     )
 
     // 6. Structural verification catches missing helper script, broken icon, or leaked voice test artifacts.
-    const bundledVoiceDir = join(appDir, 'usr/lib/open-skydive/resources/voice/sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05')
+    const bundledVoiceDir = join(appDir, 'usr/lib/jinzo-skydive/resources/voice/sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05')
     mkdirSync(bundledVoiceDir, { recursive: true })
     writeFileSync(join(bundledVoiceDir, 'test_onnx.py'), 'print("bad")')
     assert.throws(() => verifyAppDir(appDir, { version: manifest.version }), /unexpected upstream test artifact/)
     unlinkSync(join(bundledVoiceDir, 'test_onnx.py'))
 
-    unlinkSync(join(appDir, 'usr/lib/open-skydive/resources/app/desktop/wayland-portal.py'))
+    unlinkSync(join(appDir, 'usr/lib/jinzo-skydive/resources/app/desktop/wayland-portal.py'))
     assert.throws(() => verifyAppDir(appDir, { version: manifest.version }), /wayland-portal\.py/)
-    writeFileSync(join(appDir, 'open-skydive.png'), 'not-a-png')
+    writeFileSync(join(appDir, 'jinzo-skydive.png'), 'not-a-png')
     assert.throws(() => verifyAppDir(appDir, { version: manifest.version }), /invalid PNG header/)
   } finally {
     if (previousNative === undefined) delete process.env.SKYDIVE_NATIVE_MODULES

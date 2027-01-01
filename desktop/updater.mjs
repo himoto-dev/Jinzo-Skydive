@@ -22,10 +22,10 @@ import {
 import { lstat, open, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 
-const DEB_HELPER = '/usr/lib/open-skydive/install-update'
+const DEB_HELPER = '/usr/lib/jinzo-skydive/install-update'
 const PKEXEC = '/usr/bin/pkexec'
 // The Japanese fork. Upstream releases have no Japanese copy, so never offer them as updates.
-const DEFAULT_REPO = 'himoto-dev/open-skydive'
+const DEFAULT_REPO = 'himoto-dev/Jinzo-Skydive'
 const DEFAULT_BASE_URL = `https://github.com/${DEFAULT_REPO}/releases`
 const VERSION_RE = /^\d+\.\d+\.\d+$/
 const DIGEST_RE = /^[0-9a-f]{64}$/
@@ -36,9 +36,9 @@ const CHECK_TIMEOUT_MS = 15000
 const IDLE_TIMEOUT_MS = 30000
 const AUTO_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 const STARTUP_DELAY_MS = 15000
-const USER_AGENT = 'open-skydive-updater'
+const USER_AGENT = 'jinzo-skydive-updater'
 // Match our notarized Developer ID app, not just any valid (or ad hoc) signature.
-const MAC_REQUIREMENT = 'identifier "org.valenteam.open-skydive" and anchor apple generic' +
+const MAC_REQUIREMENT = 'identifier "io.github.himoto-dev.jinzo-skydive" and anchor apple generic' +
   ' and certificate leaf[subject.OU] = "763Q4QSXXM" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
 
 export function compareVersions(left, right) {
@@ -127,7 +127,7 @@ export function detectInstallTarget({
   }
   if (platform === 'linux' && arch === 'x64') {
     const installRoot = dirname(execPath)
-    if (isPackaged && execPath === '/opt/open-skydive/open-skydive') {
+    if (isPackaged && execPath === '/opt/jinzo-skydive/jinzo-skydive') {
       // The DEB owns this directory. Never replace it with a portable archive.
       let canInstallInPlace = false
       try {
@@ -164,10 +164,10 @@ export function detectInstallTarget({
 }
 
 function canonicalAssetName(assetKey, version) {
-  if (assetKey === 'darwin-arm64-dmg') return `Open-Skydive-${version}-mac-arm64.dmg`
-  if (assetKey === 'win32-x64-installer') return `Open-Skydive-${version}-windows-x64.exe`
-  if (assetKey === 'linux-x64-deb') return `open-skydive_${version}_amd64.deb`
-  if (assetKey === 'linux-x64-tar') return 'open-skydive-linux-x64.tar.gz'
+  if (assetKey === 'darwin-arm64-dmg') return `Jinzo-Skydive-${version}-mac-arm64.dmg`
+  if (assetKey === 'win32-x64-installer') return `Jinzo-Skydive-${version}-windows-x64.exe`
+  if (assetKey === 'linux-x64-deb') return `jinzo-skydive_${version}_amd64.deb`
+  if (assetKey === 'linux-x64-tar') return 'jinzo-skydive-linux-x64.tar.gz'
   return null
 }
 
@@ -1261,7 +1261,7 @@ export function createUpdater({
     if (systemDeb) return installDeb()
     if (platform === 'darwin') {
       const mountPoint = mkdtempSync(join(updatesDir, 'mount-'))
-      const stagedApp = join(target.installRoot, `.Open Skydive.update-${pid}.app`)
+      const stagedApp = join(target.installRoot, `.Jinzo-Skydive.update-${pid}.app`)
       rmSync(stagedApp, { recursive: true, force: true })
       let mounted = false
       try {
@@ -1269,7 +1269,7 @@ export function createUpdater({
           stdio: 'ignore',
         })
         mounted = true
-        const srcApp = join(mountPoint, 'Open Skydive.app')
+        const srcApp = join(mountPoint, 'Jinzo-Skydive.app')
         if (!existsSync(srcApp)) throw Error('更新镜像缺少应用包')
         execFileSyncImpl('ditto', [srcApp, stagedApp], { stdio: 'ignore' })
         execFileSyncImpl('hdiutil', ['detach', mountPoint, '-quiet'], { stdio: 'ignore' })
@@ -1342,13 +1342,13 @@ export function createUpdater({
 
     if (platform === 'linux') {
       const parentDir = dirname(target.installRoot)
-      const extractDir = mkdtempSync(join(parentDir, `.open-skydive.extract-${pid}-`))
-      const stagedDir = join(parentDir, `.open-skydive.update-${pid}`)
+      const extractDir = mkdtempSync(join(parentDir, `.jinzo-skydive.extract-${pid}-`))
+      const stagedDir = join(parentDir, `.jinzo-skydive.update-${pid}`)
       rmSync(stagedDir, { recursive: true, force: true })
       try {
         execFileSyncImpl('tar', ['-xzf', downloadedFile, '-C', extractDir], { stdio: 'ignore' })
-        const unpacked = join(extractDir, 'open-skydive-linux-x64')
-        const bin = join(unpacked, 'open-skydive')
+        const unpacked = join(extractDir, 'jinzo-skydive-linux-x64')
+        const bin = join(unpacked, 'jinzo-skydive')
         if (!existsSync(bin)) throw Error('更新归档缺少可执行文件')
         chmodSync(bin, 0o755)
         renameSync(unpacked, stagedDir)
@@ -1375,15 +1375,15 @@ export function createUpdater({
           '  if ! mv -T "$dest_dir" "$bak"; then',
           // A refused first rename leaves the previous app at its original
           // path. Relaunch it only when no ambiguous backup was created.
-          '    if [ ! -e "$bak" ] && [ ! -L "$bak" ] && [ -x "$dest_dir/open-skydive" ]; then',
-          '      nohup "$dest_dir/open-skydive" >/dev/null 2>&1 &',
+          '    if [ ! -e "$bak" ] && [ ! -L "$bak" ] && [ -x "$dest_dir/jinzo-skydive" ]; then',
+          '      nohup "$dest_dir/jinzo-skydive" >/dev/null 2>&1 &',
           '      rm -f "$self_script"',
           '    fi',
           '    exit 1',
           '  fi',
           'fi',
           'if mv -T "$staged_dir" "$dest_dir"; then',
-          '  nohup "$dest_dir/open-skydive" >/dev/null 2>&1 &',
+          '  nohup "$dest_dir/jinzo-skydive" >/dev/null 2>&1 &',
           '  new_pid=$!',
           // Give the child time to exit on an immediate launch error (e.g. a
           // missing loader). This is not a check of the app's later health.
@@ -1398,7 +1398,7 @@ export function createUpdater({
           'fi',
           'if [ -e "$bak" ] && [ ! -e "$dest_dir" ] && [ ! -L "$dest_dir" ] && mv -T "$bak" "$dest_dir"; then',
           '  rm -rf "$staged_dir"',
-          '  nohup "$dest_dir/open-skydive" >/dev/null 2>&1 &',
+          '  nohup "$dest_dir/jinzo-skydive" >/dev/null 2>&1 &',
           '  rm -f "$self_script"',
           'fi',
           'exit 1',

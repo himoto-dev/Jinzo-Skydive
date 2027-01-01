@@ -8,12 +8,12 @@
 
 ## 状態を確認して登録する
 
-Node.js 22.12以降と、[このリポジトリのソース](../README.md#build)が必要です。下の例の `C:/open-skydive` は、ソースを置いたフォルダーに読み替えてください。
+Node.js 22.12以降と、[このリポジトリのソース](../README.md#build)が必要です。下の例の `C:/jinzo-skydive` は、ソースを置いたフォルダーに読み替えてください。
 
 まず状態を確認します。このコマンドは、画面の撮影も、画像の送信も、キーの表示もしません。
 
 ```powershell
-node C:/open-skydive/desktop/mcp.mjs --status
+node C:/jinzo-skydive/desktop/mcp.mjs --status
 ```
 
 `bridge.source` が `none`、`bridge.online` が `false` なら正常です。`permissions.observe` の `standalone-full-screen` は、画面全体を撮影できる状態を表します。
@@ -23,7 +23,7 @@ node C:/open-skydive/desktop/mcp.mjs --status
 クライアントごとの設定は、次のコマンドで表示できます。この設定例には、撮影を禁止する指定は入っていません。
 
 ```powershell
-node C:/open-skydive/desktop/mcp.mjs --print-config codex
+node C:/jinzo-skydive/desktop/mcp.mjs --print-config codex
 ```
 
 `codex` のほかに、`claude`、`cursor`、`opencode` を指定できます。
@@ -31,15 +31,15 @@ node C:/open-skydive/desktop/mcp.mjs --print-config codex
 ### Codex（`~/.codex/config.toml`）
 
 ```toml
-[mcp_servers.valen-skydive]
+[mcp_servers.jinzo-skydive]
 command = "node"
-args = ["C:/open-skydive/desktop/mcp.mjs"]
+args = ["C:/jinzo-skydive/desktop/mcp.mjs"]
 ```
 
 ### Claude Code
 
 ```sh
-claude mcp add valen-skydive -- node C:/open-skydive/desktop/mcp.mjs
+claude mcp add jinzo-skydive -- node C:/jinzo-skydive/desktop/mcp.mjs
 ```
 
 ### Cursor（`.cursor/mcp.json`）
@@ -47,9 +47,9 @@ claude mcp add valen-skydive -- node C:/open-skydive/desktop/mcp.mjs
 ```json
 {
   "mcpServers": {
-    "valen-skydive": {
+    "jinzo-skydive": {
       "command": "node",
-      "args": ["C:/open-skydive/desktop/mcp.mjs"]
+      "args": ["C:/jinzo-skydive/desktop/mcp.mjs"]
     }
   }
 }
@@ -58,7 +58,7 @@ claude mcp add valen-skydive -- node C:/open-skydive/desktop/mcp.mjs
 ### OpenCode
 
 ```sh
-opencode mcp add valen-skydive -- node C:/open-skydive/desktop/mcp.mjs
+opencode mcp add jinzo-skydive -- node C:/jinzo-skydive/desktop/mcp.mjs
 ```
 
 OpenCode 2では、今のプロジェクトだけに登録されます。すべてのプロジェクトで使うときは、`--` の前に `--global` を入れます。OpenCode 1.19.6では、ユーザー全体の設定に登録されます。登録したら、`opencode mcp list` で `connected` になっているか確認してください。
@@ -81,7 +81,7 @@ Linuxでの撮影にはX11と、ImageMagickの `import` か `scrot` が必要で
 
 ### 見本の画像で確かめる
 
-1. `skydive_observe` を `{"image_path": "C:/open-skydive/tests/note.jpg"}` で呼びます。`captureScope` が `supplied-image` なら成功です。
+1. `skydive_observe` を `{"image_path": "C:/jinzo-skydive/tests/note.jpg"}` で呼びます。`captureScope` が `supplied-image` なら成功です。
 2. `skydive_act` を `{"command": "scroll down", "live": false}` で呼びます。`"mode": "dry-run"` が返り、画面は動きません。
 
 ## 環境変数

@@ -1,17 +1,17 @@
-# One-line installer for Open Skydive on 64-bit Windows.
-# Usage: irm https://raw.githubusercontent.com/himoto-dev/open-skydive/main/scripts/install.ps1 | iex
-function Install-OpenSkydive {
+# One-line installer for Jinzo-Skydive on 64-bit Windows.
+# Usage: irm https://raw.githubusercontent.com/himoto-dev/Jinzo-Skydive/main/scripts/install.ps1 | iex
+function Install-JinzoSkydive {
   [CmdletBinding()]
   param(
     [string]$Version = $env:SKYDIVE_VERSION,
-    [string]$BaseUrl = $(if ($env:SKYDIVE_RELEASE_BASE_URL) { $env:SKYDIVE_RELEASE_BASE_URL } else { 'https://github.com/himoto-dev/open-skydive/releases' }),
+    [string]$BaseUrl = $(if ($env:SKYDIVE_RELEASE_BASE_URL) { $env:SKYDIVE_RELEASE_BASE_URL } else { 'https://github.com/himoto-dev/Jinzo-Skydive/releases' }),
     [string]$Mirror = $env:SKYDIVE_GITHUB_MIRROR,
     [switch]$DryRun
   )
 
   $ErrorActionPreference = 'Stop'
   if (-not [Environment]::Is64BitOperatingSystem) {
-    throw 'Open Skydive requires 64-bit Windows (x64).'
+    throw 'Jinzo-Skydive requires 64-bit Windows (x64).'
   }
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -128,12 +128,12 @@ function Install-OpenSkydive {
     if ($finalUri -match '/tag/v(\d+\.\d+\.\d+)/?$') {
       $Version = $Matches[1]
     } else {
-      throw "Could not determine the latest Open Skydive release from $BaseUrl/latest."
+      throw "Could not determine the latest Jinzo-Skydive release from $BaseUrl/latest."
     }
   }
 
   if ([string]::IsNullOrWhiteSpace($AssetName)) {
-    $AssetName = "Open-Skydive-$Version-windows-x64.exe"
+    $AssetName = "Jinzo-Skydive-$Version-windows-x64.exe"
     $AssetUrl = "$BaseUrl/download/v$Version/$AssetName"
   }
 
@@ -154,7 +154,7 @@ function Install-OpenSkydive {
   }
 
   $DownloadUrl = ConvertTo-MirrorUrl $AssetUrl
-  $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Open Skydive'
+  $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Jinzo-Skydive'
 
   if ($DryRun) {
     Write-Output "version=$Version"
@@ -165,11 +165,11 @@ function Install-OpenSkydive {
     return
   }
 
-  $TempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("open-skydive-install-" + [Guid]::NewGuid().ToString('N'))
+  $TempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("jinzo-skydive-install-" + [Guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $TempDir -Force | Out-Null
   try {
     $InstallerPath = Join-Path $TempDir $AssetName
-    Write-Host "Downloading Open Skydive v$Version ($AssetName)..."
+    Write-Host "Downloading Jinzo-Skydive v$Version ($AssetName)..."
     Invoke-WebRequest -Uri $DownloadUrl -OutFile $InstallerPath -UseBasicParsing
     $ActualSha = (Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($ActualSha -ne $ExpectedSha) {
@@ -181,15 +181,15 @@ function Install-OpenSkydive {
     if ($Proc.ExitCode -ne 0) {
       throw "Installer exited with code $($Proc.ExitCode)."
     }
-    $InstalledExe = Join-Path $InstallDir 'Open Skydive.exe'
+    $InstalledExe = Join-Path $InstallDir 'Jinzo-Skydive.exe'
     if (-not (Test-Path -LiteralPath $InstalledExe)) {
       throw "Expected executable was not found at $InstalledExe."
     }
-    Write-Host "Installed Open Skydive v$Version to $InstallDir"
-    Write-Host "Launch from Start -> Open Skydive, or run: `"$InstalledExe`""
+    Write-Host "Installed Jinzo-Skydive v$Version to $InstallDir"
+    Write-Host "Launch from Start -> Jinzo-Skydive, or run: `"$InstalledExe`""
   } finally {
     Remove-Item -LiteralPath $TempDir -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 
-Install-OpenSkydive @args
+Install-JinzoSkydive @args

@@ -123,7 +123,7 @@ export async function captureNative(
     exec: run = exec,
     read = readFile,
     remove = unlink,
-    file = join(tmpdir(), `open-skydive-mcp-${randomUUID()}.jpg`),
+    file = join(tmpdir(), `jinzo-skydive-mcp-${randomUUID()}.jpg`),
   } = {},
 ) {
   try {
@@ -340,7 +340,7 @@ export const TOOLS = [
           minItems: 1,
           maxItems: 8,
           items: { type: 'object' },
-          description: 'Valen Skydive visual actions: mark, arrow, draw, or clear.',
+          description: 'Jinzo-Skydive visual actions: mark, arrow, draw, or clear.',
         },
       },
     },
@@ -1060,7 +1060,7 @@ export function createMcpServer({
           result: {
             protocolVersion: PROTOCOL,
             capabilities: { tools: {} },
-            serverInfo: { name: 'open-skydive', version: manifest.version },
+            serverInfo: { name: 'jinzo-skydive', version: manifest.version },
           },
         }
       }
@@ -1321,14 +1321,14 @@ export function formatClientConfig(client, { scriptPath } = {}) {
   }
   const resolved = scriptPath || realpathSync(fileURLToPath(import.meta.url))
   const quoted = shellQuote(resolved)
-  if (key === 'claude') return `# Claude Code\nclaude mcp add open-skydive -- node ${quoted}`
+  if (key === 'claude') return `# Claude Code\nclaude mcp add jinzo-skydive -- node ${quoted}`
   if (key === 'codex') {
-    return ['# Codex (~/.codex/config.toml)', '[mcp_servers.open-skydive]', 'command = "node"', `args = [${JSON.stringify(resolved)}]`].join('\n')
+    return ['# Codex (~/.codex/config.toml)', '[mcp_servers.jinzo-skydive]', 'command = "node"', `args = [${JSON.stringify(resolved)}]`].join('\n')
   }
   if (key === 'cursor') {
-    return `# Cursor (.cursor/mcp.json)\n${JSON.stringify({ mcpServers: { 'open-skydive': { command: 'node', args: [resolved] } } }, null, 2)}`
+    return `# Cursor (.cursor/mcp.json)\n${JSON.stringify({ mcpServers: { 'jinzo-skydive': { command: 'node', args: [resolved] } } }, null, 2)}`
   }
-  return `# OpenCode\nopencode mcp add open-skydive -- node ${quoted}`
+  return `# OpenCode\nopencode mcp add jinzo-skydive -- node ${quoted}`
 }
 
 export async function runCli(

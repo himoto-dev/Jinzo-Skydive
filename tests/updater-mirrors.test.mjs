@@ -15,7 +15,7 @@ test('mirrors on the same host retain distinct update sources when an offer is a
       const second = 'https://mirror.example.test/releases-b'
       const primary = 'https://primary.example.test/releases'
       const payload = Buffer.from('synthetic download')
-      const name = 'open-skydive-linux-x64.tar.gz'
+      const name = 'jinzo-skydive-linux-x64.tar.gz'
       const requests = []
       const manifest = { version: '0.6.8', assets: { 'linux-x64-tar': {
         name, url: second + '/download/' + name, sha256: createHash('sha256').update(payload).digest('hex'),

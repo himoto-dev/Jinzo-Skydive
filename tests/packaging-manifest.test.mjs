@@ -37,7 +37,7 @@ test('stageApp includes every runtime file across desktop, src, ui, and fixtures
     assert.ok(staged.has(rel), `Missing runtime fixture from stageApp manifest: ${rel}`)
   }
 
-  for (const excluded of ['tests/stage-app.test.mjs', '.env', '.env.example', 'skills/open-skydive/SKILL.md']) {
+  for (const excluded of ['tests/stage-app.test.mjs', '.env', '.env.example', 'skills/jinzo-skydive/SKILL.md']) {
     assert.equal(staged.has(normalize(excluded)), false, `Unexpected non-runtime file in stageApp: ${excluded}`)
   }
 })

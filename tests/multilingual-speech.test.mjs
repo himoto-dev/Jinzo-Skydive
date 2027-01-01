@@ -278,7 +278,7 @@ test('resolveVoice / resolveVoiceDir / bundledVoiceDirs preserve 02a priority an
   const resources = join(root, 'resources')
   const explicit = join(root, 'explicit')
   const bundledZhEn = makePinnedZipformerDir(join(resources, 'voice', modelName))
-  const cachedMulti = makeWhisperDir(join(home, '.cache', 'open-skydive', WHISPER_BASE_MODEL_NAME), 'cached')
+  const cachedMulti = makeWhisperDir(join(home, '.cache', 'jinzo-skydive', WHISPER_BASE_MODEL_NAME), 'cached')
 
   const dirs = bundledVoiceDirs({ resourcesPath: resources, appRoot: join(resources, 'app') })
   assert.ok(dirs.includes(bundledZhEn))
@@ -290,7 +290,7 @@ test('resolveVoice / resolveVoiceDir / bundledVoiceDirs preserve 02a priority an
   assert.equal(resolveVoiceDir({ env: { HOME: home }, resourcesPath: resources, appRoot: root }), bundledZhEn)
 
   // User cache overrides bundled.
-  const cachedZhEn = makePinnedZipformerDir(join(home, '.cache', 'open-skydive', modelName))
+  const cachedZhEn = makePinnedZipformerDir(join(home, '.cache', 'jinzo-skydive', modelName))
   const fromCache = resolveVoice({ env: { HOME: home }, resourcesPath: resources, appRoot: root })
   assert.equal(fromCache?.source, 'cache')
   assert.equal(fromCache?.dir, cachedZhEn)

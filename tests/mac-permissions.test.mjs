@@ -9,8 +9,8 @@ function harness(overrides = {}) {
     screen: 'not-determined',
     microphone: 'not-determined',
     available: true,
-    bundle: '/Applications/Open Skydive.app',
-    bundleId: 'org.valenteam.open-skydive',
+    bundle: '/Applications/Jinzo-Skydive.app',
+    bundleId: 'io.github.himoto-dev.jinzo-skydive',
     dialogResponse: 1,
     ...overrides,
   }
@@ -77,8 +77,8 @@ test('mac permission reset confirms, checks bundle ID, resets only the selected 
   assert.equal(await request('screen', true, 'zh'), true)
   assert.deepEqual(calls, [
     ['dialog', '重新授权「屏幕录制」？'],
-    ['run', '/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '/Applications/Open Skydive.app/Contents/Info.plist']],
-    ['run', '/usr/bin/tccutil', ['reset', 'ScreenCapture', 'org.valenteam.open-skydive']],
+    ['run', '/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '/Applications/Jinzo-Skydive.app/Contents/Info.plist']],
+    ['run', '/usr/bin/tccutil', ['reset', 'ScreenCapture', 'io.github.himoto-dev.jinzo-skydive']],
     ['screen'],
   ])
 })
@@ -117,7 +117,7 @@ test('mac permission request blocks concurrent overlapping requests', async () =
     },
     dialog: { showMessageBox: async () => ({ response: 0 }) },
     win: {},
-    bundle: '/Applications/Open Skydive.app',
+    bundle: '/Applications/Jinzo-Skydive.app',
     available: () => true,
     screen: () => calls.push('screen'),
     run: async () => ({ stdout: '' }),

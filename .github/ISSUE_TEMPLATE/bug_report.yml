@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         ここに書いた内容は、だれでも見られます。見本のデータを使い、APIキー、社内のアドレス、ほかのウィンドウの内容を消してください。
-        安全やプライバシーに関わる問題は、ここに書かず[別の方法で報告](https://github.com/himoto-dev/open-skydive/blob/main/SECURITY.md)してください。
+        安全やプライバシーに関わる問題は、ここに書かず[別の方法で報告](https://github.com/himoto-dev/Jinzo-Skydive/blob/main/SECURITY.md)してください。
         英語版でも起きる問題は、[本家](https://github.com/Valen-Team/Valen-Skydive/issues)へ送ってください。
   - type: input
     id: environment

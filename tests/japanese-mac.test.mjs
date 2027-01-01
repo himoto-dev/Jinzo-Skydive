@@ -31,7 +31,7 @@ test('macOSのメニューバーも日本語にする', () => {
   const menus = appMenuTemplate('ja')
   const all = menus.flatMap(({ label, submenu }) => [label, ...submenu.filter((item) => item.role).map((item) => item.label)])
   assert.ok(all.length > 10)
-  for (const label of all) assert.match(label, /^Valen Skydive$|[ぁ-んァ-ヶ一-龠]/, String(label))
+  for (const label of all) assert.match(label, /^Jinzo-Skydive$|[ぁ-んァ-ヶ一-龠]/, String(label))
   const roles = menus.flatMap(({ submenu }) => submenu.map((item) => item.role))
   for (const role of ['quit', 'copy', 'paste', 'cut', 'selectAll', 'undo', 'minimize', 'close']) assert.ok(roles.includes(role), role)
   assert.deepEqual(appMenuTemplate('en').map(({ role }) => role), ['appMenu', 'editMenu', 'windowMenu'])

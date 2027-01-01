@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url'
 test('portable launcher escapes literal desktop-entry field codes in absolute and relative paths', { skip: process.platform !== 'linux' || process.arch !== 'x64' }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'skydive-desktop-entry-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const source = join(dir, 'open-skydive-linux-x64')
+  const source = join(dir, 'jinzo-skydive-linux-x64')
   const fake = join(dir, 'fake-bin')
   const tar = join(dir, 'fixture.tar.gz')
   const sum = join(dir, 'fixture.sha256')
   mkdirSync(source)
   mkdirSync(fake)
-  writeFileSync(join(source, 'open-skydive'), '#!/bin/sh\nprintf launched > "$HOME/launched"\n', { mode: 0o755 })
-  assert.equal(spawnSync('tar', ['-czf', tar, '-C', dir, 'open-skydive-linux-x64']).status, 0)
+  writeFileSync(join(source, 'jinzo-skydive'), '#!/bin/sh\nprintf launched > "$HOME/launched"\n', { mode: 0o755 })
+  assert.equal(spawnSync('tar', ['-czf', tar, '-C', dir, 'jinzo-skydive-linux-x64']).status, 0)
   writeFileSync(sum, createHash('sha256').update(readFileSync(tar)).digest('hex') + '\n')
   writeFileSync(join(fake, 'curl'), '#!/bin/sh\ncase "$*" in *".sha256"*) f="$SIDE";; *) f="$TAR";; esac\nwhile [ "$1" != "-o" ]; do shift; done\ncp "$f" "$2"\n', { mode: 0o755 })
   const gioAvailable = spawnSync('/usr/bin/python3', ['-B', '-c', 'from gi.repository import Gio; assert hasattr(Gio.DesktopAppInfo, "new_from_filename")']).status === 0
@@ -34,7 +34,7 @@ test('portable launcher escapes literal desktop-entry field codes in absolute an
       const dest = join(home, folder)
       const data = join(home, 'data')
       const bin = join(home, 'bin')
-      const desktopPath = join(data, 'applications/open-skydive.desktop')
+      const desktopPath = join(data, 'applications/jinzo-skydive.desktop')
       const marker = join(home, 'launched')
       const env = { HOME: home, PATH: fake + ':' + process.env.PATH, XDG_DATA_HOME: data, TMPDIR: home,
         TAR: tar, SIDE: sum, DBUS_SESSION_BUS_ADDRESS: 'unix:path=' + join(home, 'no-bus'), XDG_RUNTIME_DIR: home,
@@ -52,16 +52,16 @@ test('portable launcher escapes literal desktop-entry field codes in absolute an
         assert.ok(existsSync(marker), 'GIO reported success but the executable did not launch')
         rmSync(marker)
       }
-      assert.equal(spawnSync(join(bin, 'open-skydive'), [], { cwd: dir, env }).status, 0)
+      assert.equal(spawnSync(join(bin, 'jinzo-skydive'), [], { cwd: dir, env }).status, 0)
       assert.ok(existsSync(marker))
       // Verify both keyfile escapes and Exec argument escapes, even if GIO is
       // not installed in CI. The static shell program must receive the path
       // as a separate argument, never evaluate its contents.
       const keyEscape = s => s.replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll('\r', '\\r').replaceAll('\t', '\\t')
       const execEscape = s => keyEscape(s.replace(/[\\"$`]/g, ch => '\\' + ch).replaceAll('%', '%%'))
-      const target = dest + '/open-skydive'
+      const target = dest + '/jinzo-skydive'
       const escaped = execEscape(target)
-      const expected = escaped === target ? `"${escaped}"` : `/bin/sh -c "${execEscape('exec "$1"')}" open-skydive "${escaped}"`
+      const expected = escaped === target ? `"${escaped}"` : `/bin/sh -c "${execEscape('exec "$1"')}" jinzo-skydive "${escaped}"`
       assert.ok(desktopLines.includes(`Exec=${expected}`))
       assert.ok(desktopLines.includes(`Icon=${keyEscape(dest)}/resources/app/assets/icon.png`))
     })

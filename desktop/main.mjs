@@ -101,6 +101,7 @@ import {
   parseSpeechPackId,
   resolveSpeechSelection,
   resolveVoicePack,
+  voiceHome,
 } from './speech.mjs'
 import { createUpdater, detectAppRuntime } from './updater.mjs'
 import { createUpdatePrompt } from './update-prompt.mjs'
@@ -125,13 +126,15 @@ import { MAC_SETTINGS_URLS, createMacPermissionRequest, setupPermissions } from 
 import { appMenuTemplate, createTrayController } from './tray.mjs'
 import { PttSession } from './ptt.mjs'
 import { createMacInputVerifier } from './ax-macos.mjs'
+import { APP_NAME, adoptPreviousName } from './previous-name.mjs'
 import { extractWorkflowDraft, parseWorkflowTrigger } from '../src/workflows.mjs'
 import { createWorkflowRunner, createWorkflowStore } from './workflows.mjs'
 import { createGlobalPttController, createShortcutManager, detectGlobalPttCapability } from './global-ptt.mjs'
 
 const { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain, screen, shell, systemPreferences } = electron
 if (!app.commandLine.hasSwitch('user-data-dir')) {
-  app.setPath('userData', join(app.getPath('appData'), 'Open Skydive'))
+  adoptPreviousName({ appData: app.getPath('appData'), voiceRoot: dirname(voiceHome) })
+  app.setPath('userData', join(app.getPath('appData'), APP_NAME))
 }
 const screenshotSize = (frame) => electron.nativeImage.createFromDataURL(frame).getSize()
 const modelPool = createModelConnectionPool()
@@ -2693,7 +2696,7 @@ function tasksControls() {
           })
           check()
           const body = { success: '选区出现成功文字', failure: '选区出现失败文字', timeout: '选区提醒已超时' }[result]
-          if (electron.Notification.isSupported()) new electron.Notification({ title: 'Valen Skydive', body }).show()
+          if (electron.Notification.isSupported()) new electron.Notification({ title: 'Jinzo-Skydive', body }).show()
           return body
         })
       }

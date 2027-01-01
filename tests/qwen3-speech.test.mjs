@@ -94,7 +94,7 @@ test('Qwen3 pack metadata, aliases, and file validation', (t) => {
 
 test('resolveSpeechSelection keeps supported Qwen3 languages and routes Bengali to Whisper', async (t) => {
   const root = tempDir(t)
-  const qwenDir = makeQwen3Dir(join(root, '.cache', 'open-skydive', QWEN3_ASR_MODEL_NAME))
+  const qwenDir = makeQwen3Dir(join(root, '.cache', 'jinzo-skydive', QWEN3_ASR_MODEL_NAME))
   const packs = listSpeechPacks({ env: { HOME: root }, resourcesPath: '', appRoot: root })
   const byId = Object.fromEntries(packs.map((p) => [p.id, p]))
   assert.equal(byId.qwen3.installed, true)

@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
-const standalone = process.env.SKYDIVE_TEST_URL || pathToFileURL(resolve('out/open-skydive.html')).href
+const standalone = process.env.SKYDIVE_TEST_URL || pathToFileURL(resolve('out/jinzo-skydive.html')).href
 const server = start(0)
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port
@@ -93,7 +93,7 @@ try {
   }
 
   async function checkLayout([url, lang, width, height]) {
-    if (url.startsWith('file:') && !existsSync('out/open-skydive.html'))
+    if (url.startsWith('file:') && !existsSync('out/jinzo-skydive.html'))
       throw Error('Run npm run build:demo first')
     const page = await browser.newPage({ viewport: { width, height }, locale: lang })
     page.on('console', (m) => {
@@ -222,7 +222,7 @@ try {
   }
 
   async function checkSpanishDemo() {
-    if (!existsSync('out/open-skydive.html')) throw Error('Run npm run build:demo first')
+    if (!existsSync('out/jinzo-skydive.html')) throw Error('Run npm run build:demo first')
     const page = await browser.newPage({ viewport: { width: 1120, height: 820 }, locale: 'es-419' })
     page.on('console', (m) => {
       if (m.type() === 'error') failures.push(m.text().slice(0, 150))

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { manifest, root, sha256 } from './stage-app.mjs'
 
-const profile = 'open-skydive'
+const profile = 'jinzo-skydive'
 const out = join(root, 'out', 'notarized')
 const exec = (command, ...args) => execFileSync(command, args, { stdio: 'inherit' })
 mkdirSync(out, { recursive: true })
@@ -20,7 +20,7 @@ async function notary(action, item) {
 }
 
 async function notarize(ext) {
-  const name = `Open-Skydive-${manifest.version}-mac-arm64.${ext}`
+  const name = `Jinzo-Skydive-${manifest.version}-mac-arm64.${ext}`
   const path = join(dir, name)
   copyFileSync(join(root, 'out', 'signed', name), path)
   console.log(`Submitting ${name} to Apple for notarization…`)

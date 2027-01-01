@@ -1,6 +1,6 @@
 {
-  "name": "open-skydive",
-  "productName": "Open Skydive",
+  "name": "jinzo-skydive",
+  "productName": "Jinzo-Skydive",
   "private": true,
   "version": "0.7.1",
   "license": "Apache-2.0",
@@ -8,8 +8,7 @@
   "type": "module",
   "main": "desktop/start.mjs",
   "bin": {
-    "open-skydive-mcp": "./desktop/mcp.mjs",
-    "valen-skydive-mcp": "./desktop/mcp.mjs"
+    "jinzo-skydive-mcp": "./desktop/mcp.mjs"
   },
   "engines": {
     "node": ">=22.12.0"

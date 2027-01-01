@@ -190,7 +190,7 @@ test('練習用の画面の例は、日本語のまま3手順とも動く', asyn
 test('トレイのメニューは4行とも日本語', () => {
   assert.deepEqual(
     buildTrayMenuTemplate({ language: 'ja' }).map((item) => item.label),
-    ['Valen Skydiveを表示／隠す', '範囲を選択…', '設定…', '終了'],
+    ['Jinzo-Skydiveを表示／隠す', '範囲を選択…', '設定…', '終了'],
   )
 })
 

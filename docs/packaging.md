@@ -28,7 +28,7 @@ docker build -t skydive-winbuild tools/windows-build
 docker run --rm -v "${PWD}:/work" -w /work skydive-winbuild node tools/build-installers.mjs win32-x64 out/electron-v45.7.0-win32-x64.zip
 ```
 
-`out/Open-Skydive-<バージョン>-windows-x64.exe` ができます。Windowsで `npm ci` を済ませた `node_modules` をそのまま使うので、ほかのOSで入れた `node_modules` では失敗します。
+`out/Jinzo-Skydive-<バージョン>-windows-x64.exe` ができます。Windowsで `npm ci` を済ませた `node_modules` をそのまま使うので、ほかのOSで入れた `node_modules` では失敗します。
 
 Linuxで直接作るときは、`unzip` と NSIS（`makensis`）を入れ、Windows用の部品を別のフォルダーに用意します。
 
@@ -42,7 +42,7 @@ SKYDIVE_NATIVE_MODULES="$win_build/node_modules" npm run package:installer -- wi
 作ったEXEは、Windowsでインストール、起動、入力、音声、アンインストールを確かめてから配ってください。インストールしたアプリは、次のように検査できます。
 
 ```powershell
-$env:SKYDIVE_TEST_EXECUTABLE = "$env:LOCALAPPDATA\Programs\Open Skydive\Open Skydive.exe"
+$env:SKYDIVE_TEST_EXECUTABLE = "$env:LOCALAPPDATA\Programs\Jinzo-Skydive\Jinzo-Skydive.exe"
 npm run test:desktop
 ```
 
@@ -70,7 +70,7 @@ npm run package:installer -- darwin-arm64 out/electron-v45.7.0-darwin-arm64.zip
 
 PKGを先に作り、続けてDMGを作ります。DMGが失敗しても、PKGは残ります。`SKYDIVE_SKIP_DMG=1` を設定すると、DMGを作りません。
 
-できるアプリは、その場かぎりの署名（ad hoc）です。ほかの人に配るには、Apple Developer IDでの署名と公証が必要です。自動更新は本家の署名だけを受け付けるため、自分の署名で配るなら `desktop/updater.mjs` の `MAC_REQUIREMENT` も変える必要があります。署名と公証の手順は、[本家の説明](https://github.com/Valen-Team/Valen-Skydive/blob/v0.7.1/docs/packaging.md#developer-id-signing-and-notarization)をご覧ください。
+できるアプリは、その場かぎりの署名（ad hoc）です。ほかの人に配るには、Apple Developer IDでの署名と公証が必要です。Macの自動更新は、今は働きません。自分の署名で配るときは、`desktop/updater.mjs` の `MAC_REQUIREMENT` にあるチーム番号を自分のものに変えます。署名と公証の手順は、[本家の説明](https://github.com/Valen-Team/Valen-Skydive/blob/v0.7.1/docs/packaging.md#developer-id-signing-and-notarization)をご覧ください。
 
 <a id="optional-speech-pack"></a>
 
@@ -81,7 +81,7 @@ PKGを先に作り、続けてDMGを作ります。DMGが失敗しても、PKG�
 アプリの設定から入れるほかに、コマンドでも入れられます。終わったら、アプリを起動し直してください。
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Open Skydive\install-voice.cmd" --pack multilingual
+& "$env:LOCALAPPDATA\Programs\Jinzo-Skydive\install-voice.cmd" --pack multilingual
 ```
 
 ソースから動かしているときは、次のコマンドを使います。
@@ -90,7 +90,7 @@ PKGを先に作り、続けてDMGを作ります。DMGが失敗しても、PKG�
 node tools/voice-install.mjs --pack multilingual
 ```
 
-モデルは、ホームフォルダーの `.cache/open-skydive` に入ります。**インターネットにつながらないPCで使うときは、** つながるPCで音声パックを入れ、このフォルダーを同じ場所にコピーします。
+モデルは、ホームフォルダーの `.cache/jinzo-skydive` に入ります。**インターネットにつながらないPCで使うときは、** つながるPCで音声パックを入れ、このフォルダーを同じ場所にコピーします。
 
 **GitHubからのダウンロードが遅いときは、** アプリを起動する前に次の環境変数を設定します。どの方法でも、展開する前にSHA-256を照合します。
 

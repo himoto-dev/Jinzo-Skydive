@@ -17,7 +17,7 @@ spec.loader.exec_module(helper)
 
 def manifest(data):
     sha = hashlib.sha256(data).hexdigest()
-    asset = {"name": "open-skydive_0.7.0_amd64.deb", "sha256": sha}
+    asset = {"name": "jinzo-skydive_0.7.0_amd64.deb", "sha256": sha}
     response = io.BytesIO(json.dumps({"version": "0.7.0", "assets": {"linux-x64-deb": asset}}).encode())
     response.geturl = lambda: helper.MANIFEST
     return sha, response
@@ -43,7 +43,7 @@ class DebUpdate(unittest.TestCase):
             (admin / "status").touch()
             control = root / "pkg/DEBIAN"
             control.mkdir(parents=True)
-            base = "Package: open-skydive\nArchitecture: amd64\nMaintainer: Test <test@example.org>\nDescription: Test\n"
+            base = "Package: jinzo-skydive\nArchitecture: amd64\nMaintainer: Test <test@example.org>\nDescription: Test\n"
             deb = root / "test.deb"
 
             def build(version):

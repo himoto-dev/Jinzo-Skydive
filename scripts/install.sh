@@ -1,9 +1,9 @@
 #!/bin/sh
-# One-line installer for Open Skydive on macOS (Apple silicon) and Linux (x64).
+# One-line installer for Jinzo-Skydive on macOS (Apple silicon) and Linux (x64).
 # Verifies the SHA-256 digest before mounting or extracting.
 set -eu
 
-REPO="${SKYDIVE_REPO:-himoto-dev/open-skydive}"
+REPO="${SKYDIVE_REPO:-himoto-dev/Jinzo-Skydive}"
 BASE_URL="${SKYDIVE_RELEASE_BASE_URL:-https://github.com/$REPO/releases}"
 MIRROR="${SKYDIVE_GITHUB_MIRROR:-}"
 VERSION="${SKYDIVE_VERSION:-}"
@@ -18,9 +18,9 @@ Usage: install.sh [options]
 
 Options:
   --version X.Y.Z       Install a specific release version
-  --install-dir DIR     Target directory (/Applications or ~/Applications on macOS; ~/.local/opt/open-skydive on Linux)
+  --install-dir DIR     Target directory (/Applications or ~/Applications on macOS; ~/.local/opt/jinzo-skydive on Linux)
                         Relative paths on portable Linux are resolved from the current directory.
-  --bin-dir DIR         Directory for the open-skydive launcher on portable Linux (default: ~/.local/bin)
+  --bin-dir DIR         Directory for the jinzo-skydive launcher on portable Linux (default: ~/.local/bin)
   --deb                 Install the Debian/Ubuntu .deb package using sudo apt-get
   --base-url URL        Override the GitHub releases base URL
   --dry-run             Resolve and print the download URL, SHA-256 and install path without installing
@@ -190,7 +190,7 @@ ARCH="$(uname -m)"
 case "$OS" in
   Darwin)
     if [ "$ARCH" != "arm64" ]; then
-      echo "Open Skydive macOS packages require Apple silicon (arm64). Try https://valen-team.github.io/open-skydive/demo/ or run from source." >&2
+      echo "Jinzo-Skydive macOS packages require Apple silicon (arm64). Try https://valen-team.github.io/open-skydive/demo/ or run from source." >&2
       exit 1
     fi
     ASSET_KEY="darwin-arm64-dmg"
@@ -204,15 +204,15 @@ case "$OS" in
     ;;
   Linux)
     if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
-      echo "Open Skydive Linux packages require x86_64 (amd64)." >&2
+      echo "Jinzo-Skydive Linux packages require x86_64 (amd64)." >&2
       exit 1
     fi
     if [ "$MODE" = "deb" ]; then
       ASSET_KEY="linux-x64-deb"
-      [ -n "$INSTALL_DIR" ] || INSTALL_DIR="/opt/open-skydive"
+      [ -n "$INSTALL_DIR" ] || INSTALL_DIR="/opt/jinzo-skydive"
     else
       ASSET_KEY="linux-x64-tar"
-      [ -n "$INSTALL_DIR" ] || INSTALL_DIR="$HOME/.local/opt/open-skydive"
+      [ -n "$INSTALL_DIR" ] || INSTALL_DIR="$HOME/.local/opt/jinzo-skydive"
       # Both the bin symlink and desktop entry need a target independent of cwd.
       case "$INSTALL_DIR" in
         /*) ;;
@@ -231,7 +231,7 @@ case "$OS" in
     ;;
 esac
 
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/open-skydive-install.XXXXXX")"
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/jinzo-skydive-install.XXXXXX")"
 MOUNT_DIR=""
 cleanup() {
   if [ -n "$MOUNT_DIR" ] && [ -d "$MOUNT_DIR" ]; then
@@ -290,16 +290,16 @@ if [ -z "$VERSION" ]; then
   effective="${effective%/}"
   VERSION="$(printf '%s' "$effective" | sed -n 's#.*/tag/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p')"
   valid_version "$VERSION" || {
-    echo "Could not determine the latest Open Skydive release from $BASE_URL/latest" >&2
+    echo "Could not determine the latest Jinzo-Skydive release from $BASE_URL/latest" >&2
     exit 1
   }
 fi
 
 if [ -z "$ASSET_NAME" ]; then
   case "$ASSET_KEY" in
-    darwin-arm64-dmg) ASSET_NAME="Open-Skydive-${VERSION}-mac-arm64.dmg" ;;
-    linux-x64-deb) ASSET_NAME="open-skydive_${VERSION}_amd64.deb" ;;
-    linux-x64-tar) ASSET_NAME="open-skydive-linux-x64.tar.gz" ;;
+    darwin-arm64-dmg) ASSET_NAME="Jinzo-Skydive-${VERSION}-mac-arm64.dmg" ;;
+    linux-x64-deb) ASSET_NAME="jinzo-skydive_${VERSION}_amd64.deb" ;;
+    linux-x64-tar) ASSET_NAME="jinzo-skydive-linux-x64.tar.gz" ;;
   esac
   ASSET_URL="$BASE_URL/download/v${VERSION}/${ASSET_NAME}"
 fi
@@ -332,7 +332,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 ARCHIVE="$WORK_DIR/$ASSET_NAME"
-echo "Downloading Open Skydive v${VERSION} (${ASSET_NAME})..."
+echo "Downloading Jinzo-Skydive v${VERSION} (${ASSET_NAME})..."
 curl -fL --retry 3 "$DOWNLOAD_URL" -o "$ARCHIVE"
 
 ACTUAL_SHA="$(compute_sha256 "$ARCHIVE")"
@@ -352,11 +352,11 @@ if [ "$OS" = "Darwin" ]; then
   MOUNT_DIR="$WORK_DIR/mount"
   mkdir -p "$MOUNT_DIR"
   hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT_DIR" "$ARCHIVE" >/dev/null
-  SRC_APP="$MOUNT_DIR/Open Skydive.app"
-  [ -d "$SRC_APP" ] || { echo "Open Skydive.app not found inside disk image" >&2; exit 1; }
-  STAGED_APP="$INSTALL_DIR/.Open Skydive.app.new.$$"
-  DEST_APP="$INSTALL_DIR/Open Skydive.app"
-  BACKUP_APP="$INSTALL_DIR/.Open Skydive.app.bak.$$"
+  SRC_APP="$MOUNT_DIR/Jinzo-Skydive.app"
+  [ -d "$SRC_APP" ] || { echo "Jinzo-Skydive.app not found inside disk image" >&2; exit 1; }
+  STAGED_APP="$INSTALL_DIR/.Jinzo-Skydive.app.new.$$"
+  DEST_APP="$INSTALL_DIR/Jinzo-Skydive.app"
+  BACKUP_APP="$INSTALL_DIR/.Jinzo-Skydive.app.bak.$$"
   rm -rf "$STAGED_APP" "$BACKUP_APP"
   ditto "$SRC_APP" "$STAGED_APP"
   hdiutil detach "$MOUNT_DIR" -quiet >/dev/null 2>&1 || true
@@ -371,7 +371,7 @@ if [ "$OS" = "Darwin" ]; then
     [ -d "$BACKUP_APP" ] && mv "$BACKUP_APP" "$DEST_APP"
     exit 1
   fi
-  echo "Installed Open Skydive v${VERSION} to $DEST_APP"
+  echo "Installed Jinzo-Skydive v${VERSION} to $DEST_APP"
   echo "Open it with: open \"$DEST_APP\""
 elif [ "$MODE" = "deb" ]; then
   need_cmd apt-get
@@ -381,18 +381,18 @@ elif [ "$MODE" = "deb" ]; then
     need_cmd sudo
     sudo apt-get install -y "$ARCHIVE"
   fi
-  echo "Installed Open Skydive v${VERSION} (/usr/bin/open-skydive)"
+  echo "Installed Jinzo-Skydive v${VERSION} (/usr/bin/jinzo-skydive)"
 else
   need_cmd tar
   EXTRACT_DIR="$WORK_DIR/extracted"
   mkdir -p "$EXTRACT_DIR"
   tar -xzf "$ARCHIVE" -C "$EXTRACT_DIR"
-  SRC_DIR="$EXTRACT_DIR/open-skydive-linux-x64"
-  [ -x "$SRC_DIR/open-skydive" ] || { echo "Executable missing in portable archive" >&2; exit 1; }
+  SRC_DIR="$EXTRACT_DIR/jinzo-skydive-linux-x64"
+  [ -x "$SRC_DIR/jinzo-skydive" ] || { echo "Executable missing in portable archive" >&2; exit 1; }
   PARENT_DIR="$(dirname "$INSTALL_DIR")"
   mkdir -p "$PARENT_DIR" "$BIN_DIR"
-  STAGED_DIR="$PARENT_DIR/.open-skydive.new.$$"
-  BACKUP_DIR="$PARENT_DIR/.open-skydive.bak.$$"
+  STAGED_DIR="$PARENT_DIR/.jinzo-skydive.new.$$"
+  BACKUP_DIR="$PARENT_DIR/.jinzo-skydive.bak.$$"
   rm -rf "$STAGED_DIR" "$BACKUP_DIR"
   mv "$SRC_DIR" "$STAGED_DIR"
   if [ -e "$INSTALL_DIR" ]; then
@@ -404,7 +404,7 @@ else
     [ -e "$BACKUP_DIR" ] && mv "$BACKUP_DIR" "$INSTALL_DIR"
     exit 1
   fi
-  ln -sfn "$INSTALL_DIR/open-skydive" "$BIN_DIR/open-skydive"
+  ln -sfn "$INSTALL_DIR/jinzo-skydive" "$BIN_DIR/jinzo-skydive"
   APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   mkdir -p "$APPS_DIR"
   # Desktop entry values apply general backslash escapes before Exec
@@ -415,7 +415,7 @@ else
   desktop_exec_arg() {
     printf '%s' "$1" | sed -e 's/[\\"$`]/\\&/g' -e 's/%/%%/g' | desktop_value
   }
-  DESKTOP_EXE="$INSTALL_DIR/open-skydive"
+  DESKTOP_EXE="$INSTALL_DIR/jinzo-skydive"
   DESKTOP_ARG="$(desktop_exec_arg "$DESKTOP_EXE")"
   # GIO may test the first token for executability before expanding
   # field codes. Pass escaped paths as positional arguments to a fixed
@@ -423,21 +423,21 @@ else
   if [ "$DESKTOP_ARG" = "$DESKTOP_EXE" ]; then
     DESKTOP_EXEC="$(printf '"%s"' "$DESKTOP_ARG")"
   else
-    DESKTOP_EXEC="$(printf '/bin/sh -c "%s" open-skydive "%s"' "$(desktop_exec_arg 'exec "$1"')" "$DESKTOP_ARG")"
+    DESKTOP_EXEC="$(printf '/bin/sh -c "%s" jinzo-skydive "%s"' "$(desktop_exec_arg 'exec "$1"')" "$DESKTOP_ARG")"
   fi
   DESKTOP_ICON="$(printf '%s' "$INSTALL_DIR/resources/app/assets/icon.png" | desktop_value)"
-  cat > "$APPS_DIR/open-skydive.desktop" <<EOF
+  cat > "$APPS_DIR/jinzo-skydive.desktop" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Valen Skydive
+Name=Jinzo-Skydive
 Comment=Control your desktop with text and voice
 Exec=$DESKTOP_EXEC
 Icon=$DESKTOP_ICON
 Terminal=false
 Categories=Utility;Accessibility;
-StartupWMClass=open-skydive
+StartupWMClass=jinzo-skydive
 EOF
-  echo "Installed Open Skydive v${VERSION} to $INSTALL_DIR"
-  echo "Launcher linked at $BIN_DIR/open-skydive"
+  echo "Installed Jinzo-Skydive v${VERSION} to $INSTALL_DIR"
+  echo "Launcher linked at $BIN_DIR/jinzo-skydive"
 fi

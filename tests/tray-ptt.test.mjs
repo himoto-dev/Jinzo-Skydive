@@ -359,7 +359,7 @@ test('quit while recording, power suspend/resume, multi-instance wake-up, and pl
         directory: winDir,
         iconPath: '/tmp/icon.png',
         platform: 'win32',
-        argv: ['valen-skydive.exe'],
+        argv: ['jinzo-skydive.exe'],
         hooks: { getWindow: () => winWindow },
       })
       setupTray.setPreferences({ openAtLogin: true })
@@ -380,7 +380,7 @@ test('quit while recording, power suspend/resume, multi-instance wake-up, and pl
       setupTray.destroy()
 
       // Simulate reboot launching with --hidden.
-      assert.equal(isSilentLoginLaunch({ platform: 'win32', app: winApp, argv: ['valen-skydive.exe', '--hidden'] }), true)
+      assert.equal(isSilentLoginLaunch({ platform: 'win32', app: winApp, argv: ['jinzo-skydive.exe', '--hidden'] }), true)
       const silentWin = makeFakeWindow()
       silentWin.hide()
       const silentElectron = makeFakeElectron()
@@ -391,7 +391,7 @@ test('quit while recording, power suspend/resume, multi-instance wake-up, and pl
         directory: winDir,
         iconPath: '/tmp/icon.png',
         platform: 'win32',
-        argv: ['valen-skydive.exe', '--hidden'],
+        argv: ['jinzo-skydive.exe', '--hidden'],
         hooks: {
           getWindow: () => silentWin,
           onStopAll: (r) => {
@@ -717,13 +717,13 @@ test('buildTrayMenuTemplate renders the minimalist 4-row localized menu', () => 
   const zh = buildTrayMenuTemplate({ en: false })
   assert.deepEqual(
     zh.map((i) => i.label),
-    ['唤出 / 收起 Valen Skydive', '框选工作区…', '设置…', '退出'],
+    ['唤出 / 收起 Jinzo-Skydive', '框选工作区…', '设置…', '退出'],
   )
 
   const en = buildTrayMenuTemplate({ en: true })
   assert.deepEqual(
     en.map((i) => i.label),
-    ['Show / Hide Valen Skydive', 'Select Workspace…', 'Settings…', 'Quit'],
+    ['Show / Hide Jinzo-Skydive', 'Select Workspace…', 'Settings…', 'Quit'],
   )
 })
 

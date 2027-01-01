@@ -1328,7 +1328,7 @@ function syncShortcutsPayload(payload) {
 function refreshUpdate(next = updateState) {
   updateState = next
   const version = next?.currentVersion || caps.appVersion || ''
-  $('appVersionText').textContent = version ? `Valen Skydive v${version}` : 'Valen Skydive'
+  $('appVersionText').textContent = version ? `Jinzo-Skydive v${version}` : 'Jinzo-Skydive'
   const note = $('updateNote')
   const badge = $('updateBadge')
   if (!native || !next) {

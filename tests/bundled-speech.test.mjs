@@ -50,7 +50,7 @@ test('resolveVoice enforces strict SKYDIVE_ASR_DIR > user cache > bundled priori
   try {
     const envDir = writeMockModel(join(temp, 'env-asr'))
     const homeDir = join(temp, 'home')
-    const cacheModel = writeMockModel(join(homeDir, '.cache', 'open-skydive', modelName))
+    const cacheModel = writeMockModel(join(homeDir, '.cache', 'jinzo-skydive', modelName))
     const resourcesPath = join(temp, 'resources')
     const bundledModel = writeMockModel(join(resourcesPath, 'voice', modelName))
     const appRoot = join(temp, 'app-root')
@@ -135,8 +135,8 @@ test('only an explicit model override may follow a directory link', (t) => {
   const resourcesPath = join(root, 'resources')
   const bundled = writeMockModel(join(resourcesPath, 'voice', modelName))
   const custom = writeMockModel(join(root, 'custom'))
-  const link = join(root, '.cache', 'open-skydive', modelName)
-  mkdirSync(join(root, '.cache', 'open-skydive'), { recursive: true })
+  const link = join(root, '.cache', 'jinzo-skydive', modelName)
+  mkdirSync(join(root, '.cache', 'jinzo-skydive'), { recursive: true })
   symlinkSync(custom, link, process.platform === 'win32' ? 'junction' : 'dir')
   const env = { HOME: root }
   assert.equal(resolveVoice({ env, resourcesPath }).dir, bundled)
@@ -153,7 +153,7 @@ test('unreadable cache falls back to the bundle without breaking boot or doctor'
   skip: process.platform === 'win32' || process.getuid?.() === 0,
 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'skydive-voice-permissions-'))
-  const cache = writeMockModel(join(root, '.cache', 'open-skydive', modelName))
+  const cache = writeMockModel(join(root, '.cache', 'jinzo-skydive', modelName))
   const resourcesPath = join(root, 'resources')
   const bundled = writeMockModel(join(resourcesPath, 'voice', modelName))
   t.after(() => {
@@ -174,11 +174,11 @@ test('cross-platform packaged resource paths map consistently to resources/voice
   const temp = mkdtempSync(join(tmpdir(), 'skydive-bundled-platforms-'))
   try {
     const layouts = [
-      { label: 'macOS .app/.dmg/.pkg', resourcesPath: join(temp, 'Open Skydive.app', 'Contents', 'Resources') },
-      { label: 'Windows NSIS', resourcesPath: join(temp, 'Open Skydive', 'resources') },
-      { label: 'Linux .deb', resourcesPath: join(temp, 'opt', 'open-skydive', 'resources') },
-      { label: 'Linux .tar.gz', resourcesPath: join(temp, 'open-skydive-linux-x64', 'resources') },
-      { label: 'Linux .AppImage', resourcesPath: join(temp, 'Open-Skydive.AppDir', 'usr', 'lib', 'open-skydive', 'resources') },
+      { label: 'macOS .app/.dmg/.pkg', resourcesPath: join(temp, 'Jinzo-Skydive.app', 'Contents', 'Resources') },
+      { label: 'Windows NSIS', resourcesPath: join(temp, 'Jinzo-Skydive', 'resources') },
+      { label: 'Linux .deb', resourcesPath: join(temp, 'opt', 'jinzo-skydive', 'resources') },
+      { label: 'Linux .tar.gz', resourcesPath: join(temp, 'jinzo-skydive-linux-x64', 'resources') },
+      { label: 'Linux .AppImage', resourcesPath: join(temp, 'Jinzo-Skydive.AppDir', 'usr', 'lib', 'jinzo-skydive', 'resources') },
     ]
     const emptyHome = join(temp, 'fresh-home')
     mkdirSync(emptyHome, { recursive: true })
@@ -222,7 +222,7 @@ test('upgrade from v0.6.2 to v0.6.3 hits bundled voice offline while preserving 
     })
 
     // If the user previously installed a valid cache in v0.6.2, v0.6.3 preserves and prefers it.
-    const userCacheDir = writeMockModel(join(homeDir, '.cache', 'open-skydive', modelName))
+    const userCacheDir = writeMockModel(join(homeDir, '.cache', 'jinzo-skydive', modelName))
     const withCache = resolveVoice({ env: { HOME: homeDir }, resourcesPath: resources, appRoot: '' })
     assert.equal(withCache?.source, 'cache')
     assert.equal(withCache?.dir, userCacheDir)
@@ -277,11 +277,11 @@ test('CLI flags and release manifest stay consistent with canonical filenames fo
   try {
     const names = releaseAssetNames('0.6.3')
     assert.deepEqual(names, {
-      'darwin-arm64-dmg': 'Open-Skydive-0.6.3-mac-arm64.dmg',
-      'darwin-arm64-pkg': 'Open-Skydive-0.6.3-mac-arm64.pkg',
-      'win32-x64-installer': 'Open-Skydive-0.6.3-windows-x64.exe',
-      'linux-x64-deb': 'open-skydive_0.6.3_amd64.deb',
-      'linux-x64-tar': 'open-skydive-linux-x64.tar.gz',
+      'darwin-arm64-dmg': 'Jinzo-Skydive-0.6.3-mac-arm64.dmg',
+      'darwin-arm64-pkg': 'Jinzo-Skydive-0.6.3-mac-arm64.pkg',
+      'win32-x64-installer': 'Jinzo-Skydive-0.6.3-windows-x64.exe',
+      'linux-x64-deb': 'jinzo-skydive_0.6.3_amd64.deb',
+      'linux-x64-tar': 'jinzo-skydive-linux-x64.tar.gz',
     })
     for (const [key, name] of Object.entries(names)) {
       const content = `bundled-0.6.3-${key}`
@@ -295,7 +295,7 @@ test('CLI flags and release manifest stay consistent with canonical filenames fo
     for (const name of Object.values(names)) {
       assert.ok(sums.includes(`${latest.assets[Object.keys(names).find((k) => names[k] === name)].sha256}  ${name}`))
     }
-    const cask = readFileSync(join(dir, 'valen-skydive.rb'), 'utf8')
+    const cask = readFileSync(join(dir, 'jinzo-skydive.rb'), 'utf8')
     assert.match(cask, /version "0\.6\.3"/)
     assert.match(cask, new RegExp(`sha256 "${latest.assets['darwin-arm64-dmg'].sha256}"`))
   } finally {
@@ -330,7 +330,7 @@ test('fresh install with empty HOME recognizes real Mandarin/English speech offl
     // The worker receives only the directory and must keep the selected model.
     writeFileSync(join(bundledDir, 'encoder-old.onnx'), '')
 
-    // Run recognition in a clean subprocess whose HOME has NO ~/.cache/open-skydive.
+    // Run recognition in a clean subprocess whose HOME has NO ~/.cache/jinzo-skydive.
     const script = `
       import { readFileSync } from 'node:fs'
       import { Speech, resolveVoice } from './desktop/speech.mjs'
@@ -372,7 +372,7 @@ test('fresh install with empty HOME recognizes real Mandarin/English speech offl
     assert.equal(parsed.source, 'bundled')
     assert.equal(parsed.dir, bundledDir)
     assert.ok(Array.isArray(parsed.transcripts) && parsed.transcripts.join(' ').trim().length > 0, 'Expected non-empty offline transcript')
-    assert.equal(existsSync(join(isolatedHome, '.cache', 'open-skydive')), false, 'Must not create or require ~/.cache/open-skydive')
+    assert.equal(existsSync(join(isolatedHome, '.cache', 'jinzo-skydive')), false, 'Must not create or require ~/.cache/jinzo-skydive')
   } finally {
     rmSync(temp, { recursive: true, force: true })
   }

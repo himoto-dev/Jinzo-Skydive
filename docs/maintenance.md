@@ -1,6 +1,6 @@
 # リポジトリの管理
 
-このリポジトリは、本家 [Valen-Team/Valen-Skydive](https://github.com/Valen-Team/Valen-Skydive) v0.7.1（`8a68862`）から分かれた日本語版です。本家の改良を取り込みながら、日本語の部分だけを自分たちで管理します。
+Jinzo-Skydiveは、本家 [Valen-Team/Valen-Skydive](https://github.com/Valen-Team/Valen-Skydive) v0.7.1（`8a68862`）から分かれた日本語版です。本家の改良を取り込みながら、日本語の部分だけを自分たちで管理します。
 
 | やりたいこと | 読むところ |
 | --- | --- |
@@ -39,7 +39,8 @@ git merge upstream/main
 | ファイル | 残すほう |
 | --- | --- |
 | `README.md`、`docs/` の日本語の文書、`.github/` のひな形 | 日本語版。本家で変わった内容は、訳して書き足します |
-| `desktop/updater.mjs`、`scripts/`、`tools/install-update.py` の取得元 | 日本語版（`himoto-dev/open-skydive`） |
+| `desktop/updater.mjs`、`scripts/`、`tools/install-update.py` の取得元 | 日本語版（`himoto-dev/Jinzo-Skydive`） |
+| アプリの名前 | 日本語版（`Jinzo-Skydive`）。本家の `Valen Skydive` と `Open Skydive` が残っていると、`tests/app-name.test.mjs` が場所を表示します |
 | `package-lock.json` | 本家。そのあと `npm install --package-lock-only` を実行します |
 | そのほかのプログラム | 両方。本家の変更を入れたうえで、日本語の行を残します |
 
@@ -107,7 +108,7 @@ npm test
 **3. 変更を `main` に入れてから、リリースを作ります。** `--repo` は省かないでください。省くと、本家が対象になることがあります。
 
 ```sh
-gh release create v0.7.101 out/Open-Skydive-0.7.101-windows-x64.exe out/Open-Skydive-0.7.101-windows-x64.exe.sha256 --repo himoto-dev/open-skydive --target main --title "日本語版 0.7.101" --notes "変更点を書く"
+gh release create v0.7.101 out/Jinzo-Skydive-0.7.101-windows-x64.exe out/Jinzo-Skydive-0.7.101-windows-x64.exe.sha256 --repo himoto-dev/Jinzo-Skydive --target main --title "日本語版 0.7.101" --notes "変更点を書く"
 ```
 
 EXEと `.sha256` の**両方**を載せてください。インストール済みのアプリは、最新のリリースからこの2つを探して更新します。下書きとプレリリースは対象になりません。
@@ -120,6 +121,7 @@ EXEと `.sha256` の**両方**を載せてください。インストール済�
 
 | 項目 | 日本語版 |
 | --- | --- |
+| 名前 | アプリ、インストーラー、設定の場所、コマンド、リポジトリを `Jinzo-Skydive` にそろえました。前の名前の設定は、初めて起動したときに `desktop/previous-name.mjs` が引き継ぎます |
 | 表示 | システムの言語が日本語なら、日本語で表示します。ほかの言語も残しています |
 | 命令 | 日本語の短い命令と、「止めて」「待って」などを、モデルを使わずに処理します |
 | 書体 | 日本語では、Yu Gothic UIなどの日本語の書体を使います |
@@ -130,7 +132,7 @@ EXEと `.sha256` の**両方**を載せてください。インストール済�
 
 承認の判定（`src/safety-floor.mjs`）は、本家のままです。日本語のボタン名は、[確認の対象になりません](models-and-privacy.md#approval)。
 
-**本家のまま残したもの。** `README.zh-CN.md` などの中国語の文書、`docs/site/`（本家のサイトの原稿）、`docs/releases/`（本家の更新履歴）、`docs/field-guide*.html` と `docs/moon-beat/`（見本）、`skills/`（AI向けの説明）、`Casks/`（本家のmacOS版の配布情報）です。変えないことで、次の取り込みがぶつかりにくくなります。
+**本家のまま残したもの。** `README.zh-CN.md` などの中国語の文書、`docs/site/`（本家のサイトの原稿）、`docs/releases/`（本家の更新履歴）、`docs/field-guide*.html` と `docs/moon-beat/`（見本）、`Casks/`（本家のmacOS版の配布情報）です。ここには、本家の名前がそのまま出てきます。`skills/`（AI向けの説明）は、名前だけを変えました。変えないことで、次の取り込みがぶつかりにくくなります。
 
 ## GitHubの設定
 

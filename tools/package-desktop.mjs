@@ -1,6 +1,6 @@
 // Build on a clean Linux x64 npm ci installation with Electron already installed.
-// Default: builds portable open-skydive-linux-x64.tar.gz + .sha256.
-// Explicit --appimage: builds Open-Skydive-<version>-x86_64.AppImage + .sha256 (add --tar to build both).
+// Default: builds portable jinzo-skydive-linux-x64.tar.gz + .sha256.
+// Explicit --appimage: builds Jinzo-Skydive-<version>-x86_64.AppImage + .sha256 (add --tar to build both).
 import { execFileSync } from 'node:child_process'
 import {
   accessSync,
@@ -27,11 +27,11 @@ import { fileURLToPath } from 'node:url'
 import { modelManifest, modelName } from '../desktop/speech.mjs'
 import { manifest, root, sha256, stageApp } from './stage-app.mjs'
 
-export const PORTABLE_STEM = 'open-skydive-linux-x64'
+export const PORTABLE_STEM = 'jinzo-skydive-linux-x64'
 export const PORTABLE_ARCHIVE = PORTABLE_STEM + '.tar.gz'
 
 export function appImageFilename(version = manifest.version) {
-  return `Open-Skydive-${version}-x86_64.AppImage`
+  return `Jinzo-Skydive-${version}-x86_64.AppImage`
 }
 
 export function parsePackageArgs(argv = []) {
@@ -59,14 +59,14 @@ export function renderAppRun() {
     '#!/bin/sh',
     'set -eu',
     'HERE=$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)',
-    'APP_DIR="$HERE/usr/lib/open-skydive"',
+    'APP_DIR="$HERE/usr/lib/jinzo-skydive"',
     'export LD_LIBRARY_PATH="$APP_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
     'export PATH="$APP_DIR${PATH:+:$PATH}"',
     'if [ "${1:-}" = "--install-voice" ]; then',
     '  shift',
     '  exec "$APP_DIR/install-voice" "$@"',
     'fi',
-    'exec "$APP_DIR/open-skydive" "$@"',
+    'exec "$APP_DIR/jinzo-skydive" "$@"',
     '',
   ].join('\n')
 }
@@ -76,13 +76,13 @@ export function renderDesktopEntry(version = manifest.version) {
     '[Desktop Entry]',
     'Version=1.0',
     'Type=Application',
-    'Name=Valen Skydive',
+    'Name=Jinzo-Skydive',
     'Comment=Control your desktop with text and voice',
-    'Exec=open-skydive %U',
-    'Icon=open-skydive',
+    'Exec=jinzo-skydive %U',
+    'Icon=jinzo-skydive',
     'Terminal=false',
     'Categories=Utility;Accessibility;',
-    'StartupWMClass=open-skydive',
+    'StartupWMClass=jinzo-skydive',
     `X-AppImage-Version=${version}`,
     '',
   ].join('\n')
@@ -112,7 +112,7 @@ export function populateAppDir({ appDir, bundleDir, version = manifest.version, 
   if (!existsSync(iconPath) || !lstatSync(iconPath).isFile()) {
     throw Error('Missing application icon: ' + iconPath)
   }
-  const libDir = join(appDir, 'usr/lib/open-skydive')
+  const libDir = join(appDir, 'usr/lib/jinzo-skydive')
   mkdirSync(dirname(libDir), { recursive: true })
   cpSync(bundleDir, libDir, { recursive: true, preserveTimestamps: false })
 
@@ -122,17 +122,17 @@ export function populateAppDir({ appDir, bundleDir, version = manifest.version, 
 
   const desktopText = renderDesktopEntry(version)
   for (const dest of [
-    join(appDir, 'open-skydive.desktop'),
-    join(appDir, 'usr/share/applications/open-skydive.desktop'),
+    join(appDir, 'jinzo-skydive.desktop'),
+    join(appDir, 'usr/share/applications/jinzo-skydive.desktop'),
   ]) {
     mkdirSync(dirname(dest), { recursive: true })
     writeFileSync(dest, desktopText, { mode: 0o644 })
   }
 
   for (const dest of [
-    join(appDir, 'open-skydive.png'),
+    join(appDir, 'jinzo-skydive.png'),
     join(appDir, '.DirIcon'),
-    join(appDir, 'usr/share/icons/hicolor/512x512/apps/open-skydive.png'),
+    join(appDir, 'usr/share/icons/hicolor/512x512/apps/jinzo-skydive.png'),
   ]) {
     mkdirSync(dirname(dest), { recursive: true })
     copyFileSync(iconPath, dest)
@@ -172,29 +172,29 @@ export function verifyAppDir(
   const appRun = checkFile('AppRun', { executable: true })
   if (appRun) {
     const text = readFileSync(appRun, 'utf8')
-    if (!text.startsWith('#!/bin/sh\n') || !text.includes('open-skydive')) {
-      issues.push('AppRun must start with #!/bin/sh and exec open-skydive')
+    if (!text.startsWith('#!/bin/sh\n') || !text.includes('jinzo-skydive')) {
+      issues.push('AppRun must start with #!/bin/sh and exec jinzo-skydive')
     }
   }
 
-  for (const desktopRel of ['open-skydive.desktop', 'usr/share/applications/open-skydive.desktop']) {
+  for (const desktopRel of ['jinzo-skydive.desktop', 'usr/share/applications/jinzo-skydive.desktop']) {
     const file = checkFile(desktopRel)
     if (file) {
       const text = readFileSync(file, 'utf8')
-      for (const line of ['[Desktop Entry]', 'Type=Application', 'Name=Valen Skydive', 'Icon=open-skydive', `X-AppImage-Version=${version}`]) {
+      for (const line of ['[Desktop Entry]', 'Type=Application', 'Name=Jinzo-Skydive', 'Icon=jinzo-skydive', `X-AppImage-Version=${version}`]) {
         if (!text.includes(line)) issues.push(`${desktopRel} missing "${line}"`)
       }
     }
   }
 
-  checkFile('open-skydive.png', { png: true })
+  checkFile('jinzo-skydive.png', { png: true })
   checkFile('.DirIcon', { png: true })
-  checkFile('usr/share/icons/hicolor/512x512/apps/open-skydive.png', { png: true })
+  checkFile('usr/share/icons/hicolor/512x512/apps/jinzo-skydive.png', { png: true })
 
-  checkFile('usr/lib/open-skydive/open-skydive', { executable: true })
-  checkFile('usr/lib/open-skydive/install-voice', { executable: true })
+  checkFile('usr/lib/jinzo-skydive/jinzo-skydive', { executable: true })
+  checkFile('usr/lib/jinzo-skydive/install-voice', { executable: true })
 
-  const appRoot = 'usr/lib/open-skydive/resources/app'
+  const appRoot = 'usr/lib/jinzo-skydive/resources/app'
   const pkgPath = checkFile(join(appRoot, 'package.json'))
   if (pkgPath) {
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
@@ -207,7 +207,7 @@ export function verifyAppDir(
     checkFile(join(appRoot, required))
   }
 
-  const voiceRel = join('usr/lib/open-skydive/resources/voice', modelName)
+  const voiceRel = join('usr/lib/jinzo-skydive/resources/voice', modelName)
   const voiceFull = join(appDir, voiceRel)
   if (expectBundledVoice) {
     checkFile(join(voiceRel, 'tokens.txt'))
@@ -288,7 +288,7 @@ async function runCli() {
   function smokeTest() {
     // Resolve from the staged tree, away from the project's own node_modules.
     execFileSync(
-      join(bundle, 'open-skydive'),
+      join(bundle, 'jinzo-skydive'),
       [
         '--input-type=module',
         '-e',
@@ -321,7 +321,7 @@ async function runCli() {
     )
     // Exercise the end-user launcher without fetching a model or touching the user's cache.
     const home = join(stage, 'mock home')
-    const model = join(home, '.cache/open-skydive', modelName)
+    const model = join(home, '.cache/jinzo-skydive', modelName)
     mkdirSync(model, { recursive: true })
     for (const [file, [size]] of Object.entries(modelManifest)) {
       writeFileSync(join(model, file), '')
@@ -366,7 +366,7 @@ async function runCli() {
   }
 
   try {
-    copy(dist + '/electron', join(bundle, 'open-skydive'), true)
+    copy(dist + '/electron', join(bundle, 'jinzo-skydive'), true)
     for (const binary of ['chrome-sandbox', 'chrome_crashpad_handler'])
       copy(dist + '/' + binary, join(bundle, binary), true)
     for (const file of [
@@ -397,14 +397,14 @@ async function runCli() {
 set -eu
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 export ELECTRON_RUN_AS_NODE=1
-exec "$dir/open-skydive" "$dir/resources/app/tools/voice-install.mjs" "$@"
+exec "$dir/jinzo-skydive" "$dir/resources/app/tools/voice-install.mjs" "$@"
 `,
       { mode: 0o755 },
     )
     smokeTest()
     if (tar) await packTar()
     if (appimage) {
-      const appDir = join(stage, 'Open-Skydive.AppDir')
+      const appDir = join(stage, 'Jinzo-Skydive.AppDir')
       populateAppDir({ appDir, bundleDir: bundle, version: manifest.version })
       verifyAppDir(appDir, {
         version: manifest.version,

@@ -102,7 +102,7 @@ function normalizeLanguage(language) {
 
 // Electron only has English labels for the macOS menu bar.
 export function appMenuTemplate(language) {
-  const name = 'Valen Skydive'
+  const name = 'Jinzo-Skydive'
   if (normalizeLanguage(language) !== 'ja')
     return [{ label: name, role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]
   const line = { type: 'separator' }
@@ -130,46 +130,46 @@ export function menuLabels(language) {
   const lang = normalizeLanguage(language)
   if (lang === 'ja') {
     return {
-      toggleVisible: 'Valen Skydiveを表示／隠す',
+      toggleVisible: 'Jinzo-Skydiveを表示／隠す',
       selectWorkspace: '範囲を選択…',
       openSettings: '設定…',
       quit: '終了',
-      tooltip: 'Valen Skydive',
+      tooltip: 'Jinzo-Skydive',
     }
   }
   if (lang === 'es') {
     return {
-      toggleVisible: 'Mostrar / Ocultar Valen Skydive',
+      toggleVisible: 'Mostrar / Ocultar Jinzo-Skydive',
       selectWorkspace: 'Seleccionar área…',
       openSettings: 'Ajustes…',
       quit: 'Salir',
-      tooltip: 'Valen Skydive',
+      tooltip: 'Jinzo-Skydive',
     }
   }
   if (lang === 'pt') {
     return {
-      toggleVisible: 'Mostrar / Ocultar Valen Skydive',
+      toggleVisible: 'Mostrar / Ocultar Jinzo-Skydive',
       selectWorkspace: 'Selecionar área…',
       openSettings: 'Configurações…',
       quit: 'Sair',
-      tooltip: 'Valen Skydive',
+      tooltip: 'Jinzo-Skydive',
     }
   }
   if (lang === 'en') {
     return {
-      toggleVisible: 'Show / Hide Valen Skydive',
+      toggleVisible: 'Show / Hide Jinzo-Skydive',
       selectWorkspace: 'Select Workspace…',
       openSettings: 'Settings…',
       quit: 'Quit',
-      tooltip: 'Valen Skydive',
+      tooltip: 'Jinzo-Skydive',
     }
   }
   return {
-    toggleVisible: '唤出 / 收起 Valen Skydive',
+    toggleVisible: '唤出 / 收起 Jinzo-Skydive',
     selectWorkspace: '框选工作区…',
     openSettings: '设置…',
     quit: '退出',
-    tooltip: 'Valen Skydive',
+    tooltip: 'Jinzo-Skydive',
   }
 }
 

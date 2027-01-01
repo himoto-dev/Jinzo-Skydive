@@ -52,11 +52,11 @@ function assertZeroOrphanCssIds() {
 
 function assertFourRowTrayMenus() {
   for (const [locale, expected] of [
-    ['zh', ['唤出 / 收起 Valen Skydive', '框选工作区…', '设置…', '退出']],
-    ['en', ['Show / Hide Valen Skydive', 'Select Workspace…', 'Settings…', 'Quit']],
-    ['es', ['Mostrar / Ocultar Valen Skydive', 'Seleccionar área…', 'Ajustes…', 'Salir']],
-    ['pt', ['Mostrar / Ocultar Valen Skydive', 'Selecionar área…', 'Configurações…', 'Sair']],
-    ['ja', ['Valen Skydiveを表示／隠す', '範囲を選択…', '設定…', '終了']],
+    ['zh', ['唤出 / 收起 Jinzo-Skydive', '框选工作区…', '设置…', '退出']],
+    ['en', ['Show / Hide Jinzo-Skydive', 'Select Workspace…', 'Settings…', 'Quit']],
+    ['es', ['Mostrar / Ocultar Jinzo-Skydive', 'Seleccionar área…', 'Ajustes…', 'Salir']],
+    ['pt', ['Mostrar / Ocultar Jinzo-Skydive', 'Selecionar área…', 'Configurações…', 'Sair']],
+    ['ja', ['Jinzo-Skydiveを表示／隠す', '範囲を選択…', '設定…', '終了']],
   ]) {
     const items = buildTrayMenuTemplate({ language: locale })
     assert.deepEqual(

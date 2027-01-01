@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Install only the current official Open Skydive DEB after desktop authorization."""
+"""Install only the current official Jinzo-Skydive DEB after desktop authorization."""
 import hashlib
 import json
 from pathlib import Path
@@ -9,15 +9,15 @@ import sys
 import tempfile
 from urllib.request import urlopen
 
-MANIFEST = "https://github.com/himoto-dev/open-skydive/releases/latest/download/latest.json"
+MANIFEST = "https://github.com/himoto-dev/Jinzo-Skydive/releases/latest/download/latest.json"
 
 
 def installed_version():
     status = subprocess.check_output([
-        "/usr/bin/dpkg-query", "-W", "--showformat=${Status} ${Version}", "open-skydive"
+        "/usr/bin/dpkg-query", "-W", "--showformat=${Status} ${Version}", "jinzo-skydive"
     ], text=True)
     if not status.startswith("install ok installed "):
-        raise ValueError("Open Skydive is not installed or is on hold")
+        raise ValueError("Jinzo-Skydive is not installed or is on hold")
     return status.split()[-1]
 
 
@@ -30,10 +30,10 @@ def install(version, digest, stream):
             raise ValueError("Expected an HTTPS manifest")
         release = json.loads(response.read(1024 * 1024))
     asset = release["assets"]["linux-x64-deb"]
-    name = f"open-skydive_{version}_amd64.deb"
+    name = f"jinzo-skydive_{version}_amd64.deb"
     if release["version"] != version or asset["name"] != name or asset["sha256"] != digest:
         raise ValueError("The approved release has changed")
-    with tempfile.TemporaryDirectory(prefix="open-skydive-") as directory:
+    with tempfile.TemporaryDirectory(prefix="jinzo-skydive-") as directory:
         package = Path(directory) / name
         sha = hashlib.sha256()
         with package.open("xb") as out:
@@ -44,7 +44,7 @@ def install(version, digest, stream):
                 out.write(chunk)
         if sha.hexdigest() != digest:
             raise ValueError("Package checksum mismatch")
-        for key, value in (("Package", "open-skydive"), ("Architecture", "amd64"), ("Version", version)):
+        for key, value in (("Package", "jinzo-skydive"), ("Architecture", "amd64"), ("Version", version)):
             if subprocess.check_output(["/usr/bin/dpkg-deb", "-f", package, key], text=True).strip() != value:
                 raise ValueError(f"Unexpected DEB {key}")
         subprocess.run(["/usr/bin/dpkg", "--compare-versions", installed_version(), "lt", version], check=True)

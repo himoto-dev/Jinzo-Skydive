@@ -6,7 +6,7 @@ body:
       value: |
         ここに書いた内容は、だれでも見られます。見本の例を使い、私的な情報を消してください。
         アプリ全体の新機能は、[本家](https://github.com/Valen-Team/Valen-Skydive/issues)へ提案してください。
-        安全やプライバシーに関わる問題は、[別の方法で報告](https://github.com/himoto-dev/open-skydive/blob/main/SECURITY.md)してください。
+        安全やプライバシーに関わる問題は、[別の方法で報告](https://github.com/himoto-dev/Jinzo-Skydive/blob/main/SECURITY.md)してください。
   - type: textarea
     id: task
     attributes:

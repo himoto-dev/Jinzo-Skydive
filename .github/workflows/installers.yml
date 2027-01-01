@@ -86,18 +86,18 @@ jobs:
       - name: Install the Debian package and launch both Linux distributions
         run: |
           (cd out && sha256sum -c -- *.sha256)
-          sudo apt-get install -y ./out/open-skydive_*_amd64.deb
-          test "$(stat -c '%U:%G %a' /opt/open-skydive/chrome-sandbox)" = 'root:root 4755'
+          sudo apt-get install -y ./out/jinzo-skydive_*_amd64.deb
+          test "$(stat -c '%U:%G %a' /opt/jinzo-skydive/chrome-sandbox)" = 'root:root 4755'
           if [ "$BUNDLE_VOICE" = "true" ]; then
             model="$(node --input-type=module -e "import {modelName} from './desktop/speech.mjs'; console.log(modelName)")"
-            test -s "/opt/open-skydive/resources/voice/${model}/tokens.txt"
-            test -s "/opt/open-skydive/resources/voice/${model}/LICENSE-x-asr-model.txt"
-            test ! -e "/opt/open-skydive/resources/voice/${model}/test_onnx.py"
-            test ! -e "/opt/open-skydive/resources/voice/${model}/test_wavs"
+            test -s "/opt/jinzo-skydive/resources/voice/${model}/tokens.txt"
+            test -s "/opt/jinzo-skydive/resources/voice/${model}/LICENSE-x-asr-model.txt"
+            test ! -e "/opt/jinzo-skydive/resources/voice/${model}/test_onnx.py"
+            test ! -e "/opt/jinzo-skydive/resources/voice/${model}/test_wavs"
           fi
-          SKYDIVE_TEST_SANDBOX=1 SKYDIVE_TEST_EXECUTABLE=/usr/bin/open-skydive xvfb-run -a npm run test:desktop
-          tar -xzf out/open-skydive-linux-x64.tar.gz -C "$RUNNER_TEMP"
-          portable="$RUNNER_TEMP/open-skydive-linux-x64"
+          SKYDIVE_TEST_SANDBOX=1 SKYDIVE_TEST_EXECUTABLE=/usr/bin/jinzo-skydive xvfb-run -a npm run test:desktop
+          tar -xzf out/jinzo-skydive-linux-x64.tar.gz -C "$RUNNER_TEMP"
+          portable="$RUNNER_TEMP/jinzo-skydive-linux-x64"
           test "$(stat -c '%a' "$portable/chrome-sandbox")" = 755
           if [ "$BUNDLE_VOICE" = "true" ]; then
             test -s "$portable/resources/voice/${model}/tokens.txt"
@@ -105,7 +105,7 @@ jobs:
             test ! -e "$portable/resources/voice/${model}/test_onnx.py"
             test ! -e "$portable/resources/voice/${model}/test_wavs"
           fi
-          SKYDIVE_TEST_EXECUTABLE="$portable/open-skydive" xvfb-run -a npm run test:desktop
+          SKYDIVE_TEST_EXECUTABLE="$portable/jinzo-skydive" xvfb-run -a npm run test:desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-installers
@@ -168,7 +168,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: 773a8cdb-c0fa-4b89-913d-64cae992a383
-          project-slug: open-skydive
+          project-slug: jinzo-skydive
           signing-policy-slug: ${{ env.SIGN_POLICY }}
           artifact-configuration-slug: windows_installer_zip
           github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
@@ -178,7 +178,7 @@ jobs:
       - name: Replace installer with signed binary and refresh SHA256
         if: env.SIGN_POLICY != ''
         run: |
-          installer="$(basename out/Open-Skydive-*-windows-x64.exe)"
+          installer="$(basename out/Jinzo-Skydive-*-windows-x64.exe)"
           mv "out-signed/${installer}" "out/${installer}"
           (cd out && sha256sum "${installer}" > "${installer}.sha256" && sha256sum -c "${installer}.sha256")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -215,7 +215,7 @@ jobs:
         id: verify-windows
         shell: pwsh
         run: |
-          $installers = @(Get-Item out/installers/Open-Skydive-*-windows-x64.exe)
+          $installers = @(Get-Item out/installers/Jinzo-Skydive-*-windows-x64.exe)
           if ($installers.Count -ne 1) { throw "Expected 1 Windows installer, found $($installers.Count)" }
           $installer = $installers[0]
           $hash = (Get-Content ($installer.FullName + '.sha256') -Raw).Trim().Split()[0].ToLowerInvariant()
@@ -232,7 +232,7 @@ jobs:
           "installer_sha256=$actualHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           $result = Start-Process $installer.FullName -ArgumentList '/S' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Installer exit code $($result.ExitCode)" }
-          $app = Join-Path $env:LOCALAPPDATA 'Programs/Open Skydive'
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/Jinzo-Skydive'
           if ($env:BUNDLE_VOICE -eq 'true') {
             $model = (node --input-type=module -e "import {modelName} from './desktop/speech.mjs'; console.log(modelName)").Trim()
             $voiceDir = Join-Path $app "resources/voice/$model"
@@ -241,7 +241,7 @@ jobs:
             if (Test-Path (Join-Path $voiceDir 'test_onnx.py')) { throw 'Unexpected test_onnx.py in bundled voice' }
             if (Test-Path (Join-Path $voiceDir 'test_wavs')) { throw 'Unexpected test_wavs in bundled voice' }
           }
-          $env:SKYDIVE_TEST_EXECUTABLE = Join-Path $app 'Open Skydive.exe'
+          $env:SKYDIVE_TEST_EXECUTABLE = Join-Path $app 'Jinzo-Skydive.exe'
           $env:SKYDIVE_TEST_SANDBOX = '1'
           npm run test:desktop
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -337,7 +337,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
-          xcrun notarytool store-credentials open-skydive --keychain "$RUNNER_TEMP/signing.keychain-db" \
+          xcrun notarytool store-credentials jinzo-skydive --keychain "$RUNNER_TEMP/signing.keychain-db" \
             --apple-id "${APPLE_ID:?}" --team-id "${APPLE_TEAM_ID:?}" --password "${APPLE_APP_SPECIFIC_PASSWORD:?}"
       - name: Notarize both installers, staple tickets and verify Gatekeeper
         if: github.event_name == 'push'
@@ -359,27 +359,27 @@ jobs:
           mkdir "$mount"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*.dmg
           trap 'hdiutil detach "$mount"' EXIT
-          ditto "$mount/Open Skydive.app" "$RUNNER_TEMP/Open Skydive.app"
-          codesign --verify --strict --deep "$RUNNER_TEMP/Open Skydive.app"
+          ditto "$mount/Jinzo-Skydive.app" "$RUNNER_TEMP/Jinzo-Skydive.app"
+          codesign --verify --strict --deep "$RUNNER_TEMP/Jinzo-Skydive.app"
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/Open Skydive.app"
+            spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/Jinzo-Skydive.app"
           fi
           if [ "$BUNDLE_VOICE" = "true" ]; then
             model="$(node --input-type=module -e "import {modelName} from './desktop/speech.mjs'; console.log(modelName)")"
-            voice_dir="$RUNNER_TEMP/Open Skydive.app/Contents/Resources/voice/${model}"
+            voice_dir="$RUNNER_TEMP/Jinzo-Skydive.app/Contents/Resources/voice/${model}"
             test -s "${voice_dir}/tokens.txt"
             test -s "${voice_dir}/LICENSE-x-asr-model.txt"
             test ! -e "${voice_dir}/test_onnx.py"
             test ! -e "${voice_dir}/test_wavs"
           fi
-          export SKYDIVE_TEST_EXECUTABLE="$RUNNER_TEMP/Open Skydive.app/Contents/MacOS/Electron"
+          export SKYDIVE_TEST_EXECUTABLE="$RUNNER_TEMP/Jinzo-Skydive.app/Contents/MacOS/Electron"
           export SKYDIVE_TEST_SANDBOX=1
           npm run test:desktop
           sudo installer -pkg out/*.pkg -target /
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            spctl --assess --type execute --verbose=2 "/Applications/Open Skydive.app"
+            spctl --assess --type execute --verbose=2 "/Applications/Jinzo-Skydive.app"
           fi
-          SKYDIVE_TEST_EXECUTABLE="/Applications/Open Skydive.app/Contents/MacOS/Electron" npm run test:desktop
+          SKYDIVE_TEST_EXECUTABLE="/Applications/Jinzo-Skydive.app/Contents/MacOS/Electron" npm run test:desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-installers
@@ -438,7 +438,7 @@ jobs:
         run: |
           version="$(node -p "require('./package.json').version")"
           test "v${version}" = "$GITHUB_REF_NAME"
-          test -s "out/Open-Skydive-${version}-windows-x64.exe.sha256"
+          test -s "out/Jinzo-Skydive-${version}-windows-x64.exe.sha256"
           test -n "$VERIFIED_WINDOWS_SHA256"
           npm run build:demo
           node tools/release-manifest.mjs out --version "$version" --repo "$GITHUB_REPOSITORY" \
@@ -457,7 +457,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" out/* \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
-              --title "Valen Skydive ${GITHUB_REF_NAME#v}" \
+              --title "Jinzo-Skydive ${GITHUB_REF_NAME#v}" \
               --generate-notes "${extra[@]}"
           fi
       - name: Sync Homebrew tap when configured
@@ -466,19 +466,19 @@ jobs:
           TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || format('{0}/homebrew-tap', github.repository_owner) }}
         run: |
           if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
-            echo "HOMEBREW_TAP_TOKEN not set; skipping external tap push (in-repo Casks/valen-skydive.rb remains available)."
+            echo "HOMEBREW_TAP_TOKEN not set; skipping external tap push."
             exit 0
           fi
           tap_dir="$RUNNER_TEMP/homebrew-tap"
           GH_TOKEN="$HOMEBREW_TAP_TOKEN" gh repo clone "$TAP_REPO" "$tap_dir" -- --depth=1
           mkdir -p "$tap_dir/Casks"
-          cp out/valen-skydive.rb "$tap_dir/Casks/valen-skydive.rb"
+          cp out/jinzo-skydive.rb "$tap_dir/Casks/jinzo-skydive.rb"
           cd "$tap_dir"
-          git add Casks/valen-skydive.rb
-          if git diff --cached --quiet -- Casks/valen-skydive.rb; then
+          git add Casks/jinzo-skydive.rb
+          if git diff --cached --quiet -- Casks/jinzo-skydive.rb; then
             exit 0
           fi
           git config user.name "Ziyu Liu"
           git config user.email "113190597+Liuziyu77@users.noreply.github.com"
-          git commit -m "valen-skydive ${GITHUB_REF_NAME#v}"
+          git commit -m "jinzo-skydive ${GITHUB_REF_NAME#v}"
           GH_TOKEN="$HOMEBREW_TAP_TOKEN" git -c credential.helper= -c "credential.https://github.com.helper=!/usr/bin/env gh auth git-credential" push origin HEAD

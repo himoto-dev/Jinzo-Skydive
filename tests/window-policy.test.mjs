@@ -15,23 +15,23 @@ import {
 } from '../desktop/window-policy.mjs'
 
 test('sameWindowUrl matches Windows file URLs regardless of drive letter or path casing', () => {
-  const expected = 'file:///c:/Users/dev/open-skydive/ui/index.html'
-  assert.equal(sameWindowUrl('file:///C:/Users/dev/open-skydive/ui/index.html', expected, 'win32'), true)
-  assert.equal(sameWindowUrl('file:///c:/users/dev/open-skydive/ui/index.html', expected, 'win32'), true)
-  assert.equal(sameWindowUrl('file:///C:/Users/dev/open-skydive/ui/index.html?x=1', expected, 'win32'), false)
-  assert.equal(sameWindowUrl('file:///C:/Users/dev/open-skydive/ui/index.html#hash', expected, 'win32'), false)
-  assert.equal(sameWindowUrl('file://evil/c:/Users/dev/open-skydive/ui/index.html', expected, 'win32'), false)
+  const expected = 'file:///c:/Users/dev/jinzo-skydive/ui/index.html'
+  assert.equal(sameWindowUrl('file:///C:/Users/dev/jinzo-skydive/ui/index.html', expected, 'win32'), true)
+  assert.equal(sameWindowUrl('file:///c:/users/dev/jinzo-skydive/ui/index.html', expected, 'win32'), true)
+  assert.equal(sameWindowUrl('file:///C:/Users/dev/jinzo-skydive/ui/index.html?x=1', expected, 'win32'), false)
+  assert.equal(sameWindowUrl('file:///C:/Users/dev/jinzo-skydive/ui/index.html#hash', expected, 'win32'), false)
+  assert.equal(sameWindowUrl('file://evil/c:/Users/dev/jinzo-skydive/ui/index.html', expected, 'win32'), false)
   assert.equal(sameWindowUrl('https://example.com/ui/index.html', expected, 'win32'), false)
   assert.equal(sameWindowUrl('not a url', expected, 'win32'), false)
   assert.equal(sameWindowUrl(null, expected, 'win32'), false)
 })
 
 test('sameWindowUrl enforces exact matching on POSIX platforms', () => {
-  const expected = 'file:///Users/dev/open-skydive/ui/index.html'
+  const expected = 'file:///Users/dev/jinzo-skydive/ui/index.html'
   assert.equal(sameWindowUrl(expected, expected, 'darwin'), true)
   assert.equal(sameWindowUrl(expected, expected, 'linux'), true)
-  assert.equal(sameWindowUrl('file:///Users/dev/open-skydive/ui/Index.html', expected, 'darwin'), false)
-  assert.equal(sameWindowUrl('file:///Users/dev/open-skydive/ui/Index.html', expected, 'linux'), false)
+  assert.equal(sameWindowUrl('file:///Users/dev/jinzo-skydive/ui/Index.html', expected, 'darwin'), false)
+  assert.equal(sameWindowUrl('file:///Users/dev/jinzo-skydive/ui/Index.html', expected, 'linux'), false)
 })
 
 test('shortcutCandidates avoids Windows IME and system-menu shortcuts while preserving macOS/Linux defaults', () => {

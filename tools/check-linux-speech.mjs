@@ -27,7 +27,7 @@ const tts = new sherpa.OfflineTts({
   },
 })
 const finals = []
-const speech = new Speech(join('/opt/open-skydive/resources/voice', modelName), (text, final) => {
+const speech = new Speech(join('/opt/jinzo-skydive/resources/voice', modelName), (text, final) => {
   if (final) finals.push(text)
 })
 
@@ -51,7 +51,7 @@ function fixture(dir, phrase, speed) {
 async function trial(dir, phrase, expected, speed) {
   const { wav, duration } = fixture(dir, phrase, speed)
   const app = await _electron.launch({
-    executablePath: '/usr/bin/open-skydive',
+    executablePath: '/usr/bin/jinzo-skydive',
     chromiumSandbox: true,
     args: [
       '--disable-gpu',

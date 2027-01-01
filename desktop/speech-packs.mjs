@@ -171,7 +171,7 @@ export const modelManifest = {
   'bpe.model': [119265, 'f87a38025a5fdd1e4e9591f6a44bb81295097ce0b80df6f4ab9f44e52c64ca5f'],
 }
 
-export const voiceHome = join(homedir(), '.cache', 'open-skydive')
+export const voiceHome = join(homedir(), '.cache', 'jinzo-skydive')
 export const defaultModel = join(voiceHome, modelName)
 export const defaultMultilingualModel = join(voiceHome, WHISPER_BASE_MODEL_NAME)
 export const defaultQwen3Model = join(voiceHome, QWEN3_ASR_MODEL_NAME)
@@ -409,7 +409,7 @@ function resolveUserCacheHome({ env = process.env, home } = {}) {
       : (typeof env?.HOME === 'string' && env.HOME.trim()) ||
         (typeof env?.USERPROFILE === 'string' && env.USERPROFILE.trim()) ||
         ''
-  return baseHome ? join(baseHome, '.cache', 'open-skydive') : ''
+  return baseHome ? join(baseHome, '.cache', 'jinzo-skydive') : ''
 }
 
 export function resolveVoicePack(packId = DEFAULT_SPEECH_PACK, input = {}) {
@@ -769,7 +769,7 @@ export async function installSpeechPack({
   if (expectedSha256 !== undefined) assertValidSha256(expectedSha256)
 
   async function downloadPack(spec, file, sha256, downloadEnv) {
-    const cached = join(dirname(dirname(file)), `.open-skydive-${sha256}.part`)
+    const cached = join(dirname(dirname(file)), `.jinzo-skydive-${sha256}.part`)
     const partial = file + '.part'
     if (resume && lstatSync(cached, { throwIfNoEntry: false })?.isFile()) {
       try {

@@ -72,6 +72,7 @@ const sources = {
     'picker.cjs',
     'planning-watch.mjs',
     'preload.cjs',
+    'previous-name.mjs',
     'probe.mjs',
     'ptt.mjs',
     'setup.mjs',

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { posix } from 'node:path'
 import { promisify } from 'node:util'
 
-const bundleId = 'org.valenteam.open-skydive'
+const bundleId = 'io.github.himoto-dev.jinzo-skydive'
 const services = { accessibility: 'Accessibility', screen: 'ScreenCapture', microphone: 'Microphone' }
 
 // This requests consent without enumerating windows or acquiring a frame.
@@ -27,11 +27,11 @@ function confirmation(kind, lang) {
     type: 'warning',
     message: pick(`Request ${name} again?`, `重新授权「${name}」？`, `¿Volver a solicitar ${name}?`, `Solicitar ${name} novamente?`, `「${name}」の許可をやり直しますか？`),
     detail: pick(
-      'If you replaced Valen Skydive with a newer build, macOS may still hold the previous build\'s entry even when the switch looks on. Restart first if you just enabled it; otherwise this clears only this Valen Skydive permission and asks macOS again.',
-      '如果你刚刚覆盖更新了 Valen Skydive，macOS 可能仍沿用旧版本的授权记录，导致开关已开却不生效。若刚打开开关，请先退出并重开；否则继续将仅清除 Valen Skydive 的这一项旧记录并再次弹窗授权，不影响其他权限和配置。',
-      'Si reemplazaste Valen Skydive por una versión nueva, macOS puede conservar el registro anterior aunque el interruptor esté activado. Reinicia primero si acabas de activarlo; si no, solo se borrará este permiso de Valen Skydive y se solicitará de nuevo.',
-      'Após uma atualização, o macOS pode manter a permissão da versão anterior. Se você acabou de ativá-la, reinicie o aplicativo primeiro. Ao continuar, apenas esta permissão do Valen Skydive será redefinida e solicitada novamente.',
-      'Valen Skydiveを新しい版に入れ替えたあとは、スイッチがオンでも、macOSに以前の版の許可が残っていることがあります。オンにしたばかりなら、先にアプリを再起動してください。続けると、Valen Skydiveのこの許可だけを消して、もう一度許可を求めます。',
+      'If you replaced Jinzo-Skydive with a newer build, macOS may still hold the previous build\'s entry even when the switch looks on. Restart first if you just enabled it; otherwise this clears only this Jinzo-Skydive permission and asks macOS again.',
+      '如果你刚刚覆盖更新了 Jinzo-Skydive，macOS 可能仍沿用旧版本的授权记录，导致开关已开却不生效。若刚打开开关，请先退出并重开；否则继续将仅清除 Jinzo-Skydive 的这一项旧记录并再次弹窗授权，不影响其他权限和配置。',
+      'Si reemplazaste Jinzo-Skydive por una versión nueva, macOS puede conservar el registro anterior aunque el interruptor esté activado. Reinicia primero si acabas de activarlo; si no, solo se borrará este permiso de Jinzo-Skydive y se solicitará de nuevo.',
+      'Após uma atualização, o macOS pode manter a permissão da versão anterior. Se você acabou de ativá-la, reinicie o aplicativo primeiro. Ao continuar, apenas esta permissão do Jinzo-Skydive será redefinida e solicitada novamente.',
+      'Jinzo-Skydiveを新しい版に入れ替えたあとは、スイッチがオンでも、macOSに以前の版の許可が残っていることがあります。オンにしたばかりなら、先にアプリを再起動してください。続けると、Jinzo-Skydiveのこの許可だけを消して、もう一度許可を求めます。',
     ),
     buttons: [pick('Cancel', '取消', 'Cancelar', 'Cancelar', 'キャンセル'), pick('Reset and request', '重置并重新申请', 'Restablecer y solicitar', 'Redefinir e solicitar', 'リセットして許可を求める')],
     defaultId: 0,

@@ -25,10 +25,10 @@ import { fileURLToPath } from 'node:url'
 import { modelName } from '../desktop/speech.mjs'
 import { root, manifest, sha256, stageApp, verifyElectron } from './stage-app.mjs'
 
-export function macosInfoPlistStrings(version = manifest.version, id = 'org.valenteam.open-skydive') {
+export function macosInfoPlistStrings(version = manifest.version, id = 'io.github.himoto-dev.jinzo-skydive') {
   return {
-    CFBundleName: 'Valen Skydive',
-    CFBundleDisplayName: 'Valen Skydive',
+    CFBundleName: 'Jinzo-Skydive',
+    CFBundleDisplayName: 'Jinzo-Skydive',
     CFBundleIdentifier: id,
     CFBundleShortVersionString: version,
     CFBundleVersion: version,
@@ -39,7 +39,7 @@ export function macosInfoPlistStrings(version = manifest.version, id = 'org.vale
 
 // hdiutil create sometimes fails with "Resource busy" on the CI runner.
 export async function createDmg(exec, payload, dmg, wait = 5000) {
-  const args = ['create', '-ov', '-volname', 'Open Skydive', '-srcfolder', payload, '-fs', 'HFS+', '-format', 'UDZO', dmg]
+  const args = ['create', '-ov', '-volname', 'Jinzo-Skydive', '-srcfolder', payload, '-fs', 'HFS+', '-format', 'UDZO', dmg]
   for (let left = 2; ; left--) {
     try {
       // stderr is captured to read the reason. Node also puts it in the error message.
@@ -117,10 +117,10 @@ async function runCli() {
   const identities = signedMac && developerIdentities()
   const zip = input ? resolve(input) : await macRuntime()
   const { version } = manifest
-  const base = 'Open-Skydive-' + version
+  const base = 'Jinzo-Skydive-' + version
   const icon = join(root, 'assets', mac ? 'icon.icns' : win ? 'icon.ico' : 'icon.png')
   const out = join(root, 'out', signedMac ? 'signed' : '')
-  const id = 'org.valenteam.open-skydive'
+  const id = 'io.github.himoto-dev.jinzo-skydive'
   const exec = (binary, args, options = {}) => execFileSync(binary, args, { stdio: 'inherit', ...options })
   const write = (file, contents, mode = 0o644) => {
     mkdirSync(dirname(file), { recursive: true })
@@ -205,7 +205,7 @@ async function runCli() {
   async function buildMac(dir) {
     const extracted = join(dir, 'electron')
     const payload = join(dir, 'payload')
-    const bundle = join(payload, 'Open Skydive.app')
+    const bundle = join(payload, 'Jinzo-Skydive.app')
     const contents = join(bundle, 'Contents')
     const resources = join(contents, 'Resources')
     const app = join(resources, 'app')
@@ -317,7 +317,7 @@ async function runCli() {
   async function buildWindows(dir) {
     const payload = join(dir, 'payload')
     extractElectron(payload)
-    renameSync(join(payload, 'electron.exe'), join(payload, 'Open Skydive.exe'))
+    renameSync(join(payload, 'electron.exe'), join(payload, 'Jinzo-Skydive.exe'))
     copy(icon, join(dir, 'icon.ico'))
     copy(join(root, 'assets/installer-side.bmp'), join(dir, 'side.bmp'))
     copy(icon, join(payload, 'icon.ico'))
@@ -328,9 +328,9 @@ async function runCli() {
         'setlocal',
         'chcp 65001 >nul',
         'set "ELECTRON_RUN_AS_NODE=1"',
-        '"%~dp0Open Skydive.exe" "%~dp0resources\\app\\tools\\voice-install.mjs" %*',
+        '"%~dp0Jinzo-Skydive.exe" "%~dp0resources\\app\\tools\\voice-install.mjs" %*',
         'set "FAILED=%errorlevel%"',
-        'if "%FAILED%"=="0" echo 音声認識の準備ができました。Valen Skydiveを起動し直してください。',
+        'if "%FAILED%"=="0" echo 音声認識の準備ができました。Jinzo-Skydiveを起動し直してください。',
         'echo 何かキーを押すと閉じます。',
         'pause >nul',
         'exit /b %FAILED%',
@@ -354,14 +354,14 @@ async function runCli() {
     write(join(dir, 'uninstall-files.nsh'), commands.join('\n') + '\n')
     copy(join(root, 'tools/windows.nsi'), join(dir, 'windows.nsi'))
     exec('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', '-DVERSION=' + version, 'windows.nsi'], { cwd: dir })
-    await deliver(join(dir, 'Open-Skydive-x64.exe'), base + '-windows-x64.exe')
+    await deliver(join(dir, 'Jinzo-Skydive-x64.exe'), base + '-windows-x64.exe')
   }
 
   async function buildLinux(dir) {
     const tree = join(dir, 'deb')
-    const payload = join(tree, 'opt/open-skydive')
+    const payload = join(tree, 'opt/jinzo-skydive')
     const { app, resources } = extractElectron(payload)
-    const binary = join(payload, 'open-skydive')
+    const binary = join(payload, 'jinzo-skydive')
     renameSync(join(payload, 'electron'), binary)
     for (const f of [binary, join(payload, 'chrome_crashpad_handler')]) chmodSync(f, 0o755)
     // dpkg installs this pinned Chromium helper as root on hosts that restrict
@@ -375,51 +375,51 @@ async function runCli() {
         'set -eu',
         'dir=$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)',
         'export ELECTRON_RUN_AS_NODE=1',
-        'exec "$dir/open-skydive" "$dir/resources/app/tools/voice-install.mjs" "$@"',
+        'exec "$dir/jinzo-skydive" "$dir/resources/app/tools/voice-install.mjs" "$@"',
         '',
       ].join('\n'),
       0o755,
     )
-    write(join(tree, 'usr/lib/open-skydive/install-update'), readFileSync(join(root, 'tools/install-update.py')), 0o755)
+    write(join(tree, 'usr/lib/jinzo-skydive/install-update'), readFileSync(join(root, 'tools/install-update.py')), 0o755)
     mkdirSync(join(tree, 'usr/bin'), { recursive: true })
-    symlinkSync('/opt/open-skydive/open-skydive', join(tree, 'usr/bin/open-skydive'))
-    copy(icon, join(tree, 'usr/share/icons/hicolor/512x512/apps/open-skydive.png'))
+    symlinkSync('/opt/jinzo-skydive/jinzo-skydive', join(tree, 'usr/bin/jinzo-skydive'))
+    copy(icon, join(tree, 'usr/share/icons/hicolor/512x512/apps/jinzo-skydive.png'))
     write(
-      join(tree, 'usr/share/applications/open-skydive.desktop'),
+      join(tree, 'usr/share/applications/jinzo-skydive.desktop'),
       [
         '[Desktop Entry]',
         'Version=1.0',
         'Type=Application',
-        'Name=Valen Skydive',
+        'Name=Jinzo-Skydive',
         'Comment=Control your desktop with text and voice',
         'Comment[ja]=声と文字でパソコンを操作',
-        'Exec=/usr/bin/open-skydive',
-        'Icon=open-skydive',
+        'Exec=/usr/bin/jinzo-skydive',
+        'Icon=jinzo-skydive',
         'Terminal=false',
         'Categories=Utility;Accessibility;',
-        'StartupWMClass=open-skydive',
+        'StartupWMClass=jinzo-skydive',
         '',
       ].join('\n'),
     )
     write(
       join(tree, 'DEBIAN/control'),
       [
-        'Package: open-skydive',
+        'Package: jinzo-skydive',
         'Version: ' + version,
         'Architecture: amd64',
         'Section: utils',
         'Priority: optional',
-        'Maintainer: Valen Team <Valen-Team@users.noreply.github.com>',
-        'Homepage: https://github.com/Valen-Team/valen-skydive',
+        'Maintainer: himoto-dev <himoto-dev@users.noreply.github.com>',
+        'Homepage: https://github.com/himoto-dev/Jinzo-Skydive',
         'Depends: python3, ca-certificates, libc6, libgtk-3-0 | libgtk-3-0t64, libnss3, libx11-6, libxtst6, libxss1, libgbm1, libasound2 | libasound2t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libdrm2, libxkbcommon0, libxcomposite1, libxdamage1, libxfixes3, libxrandr2, libdbus-1-3, libnspr4',
         'Recommends: pkexec, tesseract-ocr, tesseract-ocr-eng, bzip2, tar',
         'Description: Desktop control with local voice and optional model assistance',
-        ' Valen Skydive supports practice, screen annotation, local speech and',
+        ' Jinzo-Skydive supports practice, screen annotation, local speech and',
         ' reviewed desktop actions. Desktop control on Linux requires X11.',
         '',
       ].join('\n'),
     )
-    const deb = 'open-skydive_' + version + '_amd64.deb'
+    const deb = 'jinzo-skydive_' + version + '_amd64.deb'
     exec('dpkg-deb', ['--root-owner-group', '-Zgzip', '-z6', '--build', tree, join(dir, deb)])
     exec('dpkg-deb', ['--info', join(dir, deb)])
     await deliver(join(dir, deb), deb)
@@ -427,7 +427,7 @@ async function runCli() {
 
   if (!check) {
     mkdirSync(out, { recursive: true })
-    const dir = mkdtempSync(join(tmpdir(), 'open-skydive-build-'))
+    const dir = mkdtempSync(join(tmpdir(), 'jinzo-skydive-build-'))
     try {
       if (mac) await buildMac(dir)
       else if (win) await buildWindows(dir)

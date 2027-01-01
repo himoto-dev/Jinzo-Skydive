@@ -23,13 +23,12 @@ test('buildReleaseManifest generates latest.json, SHA256SUMS.txt and Homebrew ca
       writeFileSync(join(dir, name), content)
       writeFileSync(join(dir, name + '.sha256'), `${hexSha(content)}  ${name}\n`)
     }
-    writeFileSync(join(dir, 'open-skydive.html'), '<!doctype html><title>demo</title>')
+    writeFileSync(join(dir, 'jinzo-skydive.html'), '<!doctype html><title>demo</title>')
 
-    const caskOut = join(dir, 'cask-out', 'open-skydive.rb')
+    const caskOut = join(dir, 'cask-out', 'jinzo-skydive.rb')
     const latest = await buildReleaseManifest({
       dir,
       version: '0.7.0',
-      repo: 'Valen-Team/open-skydive',
       caskPath: caskOut,
     })
 
@@ -48,7 +47,7 @@ test('buildReleaseManifest generates latest.json, SHA256SUMS.txt and Homebrew ca
     assert.match(caskText, new RegExp(`sha256 "${hexSha('payload-darwin-arm64-dmg')}"`))
 
     const sums = readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8')
-    assert.match(sums, /Open-Skydive-0\.7\.0-mac-arm64\.dmg/)
+    assert.match(sums, /Jinzo-Skydive-0\.7\.0-mac-arm64\.dmg/)
     assert.match(sums, /latest\.json/)
 
     // Corrupting a .sha256 sidecar must fail release generation.
@@ -214,14 +213,17 @@ test('installers.yml isolates final release artifacts from unsigned Windows inte
   }
 })
 
-test('in-repo Homebrew Cask matches canonical template structure', () => {
-  const caskFile = join(root, 'Casks', 'valen-skydive.rb')
-  const actual = readFileSync(caskFile, 'utf8').replaceAll('\r\n', '\n')
-  const verMatch = /version "(\d+\.\d+\.\d+)"/.exec(actual)
-  const shaMatch = /sha256 "([0-9a-f]{64})"/.exec(actual)
-  assert.ok(verMatch, 'Missing version in Casks/valen-skydive.rb')
-  assert.ok(shaMatch, 'Missing sha256 in Casks/valen-skydive.rb')
-  assert.equal(actual, renderHomebrewCask({ version: verMatch[1], sha256: shaMatch[1] }))
+test('Homebrew Cask keeps the layout of the upstream one but installs this app from this repository', () => {
+  const upstream = readFileSync(join(root, 'Casks', 'valen-skydive.rb'), 'utf8').replaceAll('\r\n', '\n')
+  const version = /version "(\d+\.\d+\.\d+)"/.exec(upstream)[1]
+  const sha256 = /sha256 "([0-9a-f]{64})"/.exec(upstream)[1]
+  const ours = renderHomebrewCask({ version, sha256 })
+  assert.equal(ours, upstream
+    .replaceAll('Valen-Team/Valen-Skydive', 'himoto-dev/Jinzo-Skydive')
+    .replaceAll('org.valenteam.open-skydive', 'io.github.himoto-dev.jinzo-skydive')
+    .replaceAll(/Valen Skydive|Open[ -]Skydive/g, 'Jinzo-Skydive')
+    .replaceAll(/(valen|open)-skydive/g, 'jinzo-skydive'))
+  assert.match(ours, /releases\/download\/v#\{version\}\/Jinzo-Skydive-/)
 })
 
 test('scripts/install.sh resolves both latest.json and legacy sidecar releases and rejects bad checksums', { skip: process.platform === 'win32' }, async () => {
@@ -311,8 +313,8 @@ test('scripts/install.sh resolves both latest.json and legacy sidecar releases a
       () => runFile('/bin/sh', [script, '--base-url', baseUrl, '--install-dir', tempInstall], { encoding: 'utf8' }),
       (err) => /SHA-256 verification failed/.test(err.stderr || err.message),
     )
-    assert.equal(existsSync(join(tempInstall, 'Open Skydive.app')), false)
-    assert.equal(existsSync(join(tempInstall, 'open-skydive')), false)
+    assert.equal(existsSync(join(tempInstall, 'Jinzo-Skydive.app')), false)
+    assert.equal(existsSync(join(tempInstall, 'jinzo-skydive')), false)
   } finally {
     server.closeAllConnections?.()
     server.close()
@@ -325,14 +327,14 @@ test('portable Linux launchers work outside the installer cwd for relative and a
 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'skydive-launcher-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const source = join(dir, 'open-skydive-linux-x64')
+  const source = join(dir, 'jinzo-skydive-linux-x64')
   mkdirSync(join(source, 'resources/app/assets'), { recursive: true })
   writeFileSync(join(source, 'resources/app/assets/icon.png'), 'fixture')
-  writeFileSync(join(source, 'open-skydive'), '#!/bin/sh\necho fixture-launched\n', { mode: 0o755 })
+  writeFileSync(join(source, 'jinzo-skydive'), '#!/bin/sh\necho fixture-launched\n', { mode: 0o755 })
   const archive = join(dir, 'fixture.tar.gz')
-  await runFile('tar', ['-czf', archive, '-C', dir, 'open-skydive-linux-x64'])
+  await runFile('tar', ['-czf', archive, '-C', dir, 'jinzo-skydive-linux-x64'])
   const payload = readFileSync(archive)
-  const asset = '/releases/download/v0.7.0/open-skydive-linux-x64.tar.gz'
+  const asset = '/releases/download/v0.7.0/jinzo-skydive-linux-x64.tar.gz'
   const server = createServer((req, res) => {
     if (req.url === asset) return res.end(payload)
     if (req.url === asset + '.sha256') return res.end(hexSha(payload) + '\n')
@@ -353,7 +355,7 @@ test('portable Linux launchers work outside the installer cwd for relative and a
       const cwd = join(dir, relative ? 'relative' : 'absolute')
       mkdirSync(cwd)
       const dest = join(cwd, 'portable app')
-      const bin = join(cwd, 'bin dir/open-skydive')
+      const bin = join(cwd, 'bin dir/jinzo-skydive')
       const data = join(cwd, 'data')
       const home = join(cwd, 'home')
       mkdirSync(home)
@@ -361,8 +363,8 @@ test('portable Linux launchers work outside the installer cwd for relative and a
       await runFile('/bin/sh', [join(root, 'scripts/install.sh'), '--base-url', base, '--version', '0.7.0',
         '--install-dir', relative ? 'portable app' : dest, '--bin-dir', 'bin dir'], opts)
       assert.equal((await runFile(bin, [], { cwd: home })).stdout.trim(), 'fixture-launched')
-      const desktop = readFileSync(join(data, 'applications/open-skydive.desktop'), 'utf8').split('\n')
-      assert.ok(desktop.includes(`Exec="${dest}/open-skydive"`))
+      const desktop = readFileSync(join(data, 'applications/jinzo-skydive.desktop'), 'utf8').split('\n')
+      assert.ok(desktop.includes(`Exec="${dest}/jinzo-skydive"`))
       assert.ok(desktop.includes(`Icon=${dest}/resources/app/assets/icon.png`))
     })
   }

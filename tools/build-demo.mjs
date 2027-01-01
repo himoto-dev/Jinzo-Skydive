@@ -20,7 +20,7 @@ const hash = createHash('sha256').update(js).digest('base64')
 const license = await readFile('LICENSE', 'utf8')
 let html = (await readFile('ui/index.html', 'utf8')).replace(
   '<!doctype html>',
-  () => `<!doctype html>\n<!-- Open Skydive\n${license}-->\n`,
+  () => `<!doctype html>\n<!-- Jinzo-Skydive\n${license}-->\n`,
 )
 for (const [tag, file] of [...html.matchAll(/<link rel="stylesheet" href="\.\/([\w.-]+\.css)">/g)]) {
   const css = await bundle('ui/' + file)
@@ -35,5 +35,5 @@ html = html
 if (html.includes('AUTH_TOKEN') || html.includes('OPENAI_API_KEY'))
   throw Error('Unexpected configuration in demo')
 await mkdir('out', { recursive: true })
-await writeFile('out/open-skydive.html', html)
-console.log('Wrote out/open-skydive.html (' + Buffer.byteLength(html) + ' bytes)')
+await writeFile('out/jinzo-skydive.html', html)
+console.log('Wrote out/jinzo-skydive.html (' + Buffer.byteLength(html) + ' bytes)')
