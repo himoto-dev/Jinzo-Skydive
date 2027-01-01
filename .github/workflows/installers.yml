@@ -127,7 +127,7 @@ jobs:
     env: &windows-env
       BUNDLE_VOICE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.with_voice) }}
       # v0.6.4 through v0.7.1 ship unsigned while the Windows release certificate is pending.
-      SIGN_POLICY: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref != 'refs/tags/v0.6.4' && github.ref != 'refs/tags/v0.6.5' && github.ref != 'refs/tags/v0.6.6' && github.ref != 'refs/tags/v0.6.7' && github.ref != 'refs/tags/v0.7.0' && github.ref != 'refs/tags/v0.7.1' && 'release-signing' || (github.event_name == 'workflow_dispatch' && inputs.sign_windows && 'test-signing') || '' }}
+      SIGN_POLICY: ${{ github.repository_owner == 'Valen-Team' && startsWith(github.ref, 'refs/tags/v') && github.ref != 'refs/tags/v0.6.4' && github.ref != 'refs/tags/v0.6.5' && github.ref != 'refs/tags/v0.6.6' && github.ref != 'refs/tags/v0.6.7' && github.ref != 'refs/tags/v0.7.0' && github.ref != 'refs/tags/v0.7.1' && 'release-signing' || (github.event_name == 'workflow_dispatch' && inputs.sign_windows && 'test-signing') || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -393,7 +393,8 @@ jobs:
 
   mac-release:
     name: Sign and notarize on Apple silicon
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # Forks have no Apple certificates. Skipping this also skips the release job. See docs/maintenance.md.
+    if: github.repository_owner == 'Valen-Team' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     environment: macos-signing
     runs-on: macos-15
     timeout-minutes: 350
