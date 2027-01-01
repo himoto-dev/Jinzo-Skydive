@@ -35,7 +35,8 @@ import {
   syncSavedConnectionMeta,
 } from './launch.mjs'
 import { isOnboardingDone, readSavedConnectionMeta } from './mac-start.mjs'
-import { openMic, endMic } from './media.mjs'
+import { openMic, endMic, listMicrophones, watchMicrophones } from './media.mjs'
+import { findMicrophone, micOptions, readMicChoice, saveMicChoice } from './mic-choice.mjs'
 import { createPttController } from './ptt.mjs'
 import { mountYieldNotice } from '../src/yield-policy.mjs'
 import { mountProgressBubble } from './progress-bubble.mjs'
@@ -234,6 +235,47 @@ async function call(op, data) {
       configure(local.config)
       break
   }
+}
+
+let microphones = []
+let micChoice = readMicChoice()
+const micDeviceId = () => (findMicrophone(microphones, micChoice) ?? micChoice)?.deviceId
+
+// Never listen through another microphone without saying so.
+function micFellBack() {
+  retryHint = t('所选麦克风未接入，正在使用系统默认麦克风。')
+  refresh()
+}
+
+function refreshMicChoice() {
+  const found = findMicrophone(microphones, micChoice)
+  const rows = [
+    ['', t('系统默认')],
+    ...micOptions(microphones).map(({ deviceId, name }, i) => [deviceId, name || `${t('麦克风')} ${i + 1}`]),
+  ]
+  if (micChoice && !found) {
+    rows.push([micChoice.deviceId, `${micOptions([micChoice])[0].name || t('麦克风')} (${t('未接入')})`])
+  }
+  for (const id of ['micDevice', 'wizMicDevice']) {
+    $(id).replaceChildren(...rows.map(([value, name]) => new Option(name, value)))
+    $(id).value = (found ?? micChoice)?.deviceId ?? ''
+    $(id).title = $(id).selectedOptions[0].textContent
+  }
+  $('micNote').textContent = t('所选麦克风未接入，正在使用系统默认麦克风。')
+  $('micNote').hidden = !micChoice || Boolean(found)
+  syncDockLayout()
+}
+
+function chooseMic(deviceId) {
+  micChoice = microphones.find((d) => d.deviceId === deviceId) ?? (deviceId ? micChoice : null)
+  saveMicChoice(micChoice)
+  launch?.stopCheck()
+  refreshMicChoice()
+}
+
+function updateMicrophones(devices) {
+  microphones = devices
+  refreshMicChoice()
 }
 
 const pttController = createPttController({
@@ -1453,13 +1495,18 @@ async function listen() {
     if (
       rate &&
       (await openMic(rate, {
+        deviceId: micDeviceId(),
+        onFallback: micFellBack,
         readinessTimeoutMs: 4000,
         autoReconnect: { maxAttempts: 3, retryDelayMs: 300, fallbackToDefault: true },
         onReady: (h) => void call('micState', { event: 'opened', ...h, trackCount: 1 }).catch(() => {}),
         onMuted: (h) => void call('micState', { event: 'muted', ...h }).catch(() => {}),
         onUnmuted: (h) => void call('micState', { event: 'unmuted', ...h }).catch(() => {}),
         onReconnecting: (h) => void call('micState', { event: 'reconnecting', ...h }).catch(() => {}),
-        onReconnected: (h) => void call('micState', { event: 'reconnected', ...h, trackCount: 1 }).catch(() => {}),
+        onReconnected: (h) => {
+          if (h.fallback) micFellBack()
+          void call('micState', { event: 'reconnected', ...h, trackCount: 1 }).catch(() => {})
+        },
       }))
     ) {
       if (settingsOpen) {
@@ -1519,6 +1566,8 @@ function event(op, data) {
       voiceReady = false
       retryHint = ''
       openMic(sampleRate, {
+        deviceId: micDeviceId(),
+        onFallback: micFellBack,
         onEnded() {
           if (activeGlobalPttId === pttId) {
             void call('globalPttEvent', { action: 'mic-lost', pttId, reason: 'mic-lost' }).catch(() => {})
@@ -1790,6 +1839,7 @@ if (native) {
   }).observe($('dock'))
 } else {
   $('mic').hidden = true
+  $('micRow').hidden = true
   workflows = readLocalWorkflows()
   refreshShortcuts()
   refreshSafetyModeUi()
@@ -1799,6 +1849,7 @@ if (native) {
 if (native) {
   launch = createLaunch({
     call,
+    micDeviceId,
     getCfg: () => cfg,
     connected(next) {
       caps = next
@@ -2717,6 +2768,10 @@ if (native) {
       refresh()
     }
   }
+
+  for (const id of ['micDevice', 'wizMicDevice']) $(id).onchange = () => chooseMic($(id).value)
+  void listMicrophones().then(updateMicrophones)
+  watchMicrophones(updateMicrophones)
 
   $('speechPack').onchange = () => void syncSpeechPackSelection($('speechPack').value)
   if ($('wizSpeechPack')) {

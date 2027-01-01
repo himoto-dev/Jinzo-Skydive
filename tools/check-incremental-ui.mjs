@@ -22,6 +22,8 @@ export async function checkIncrementalUI(browser, origin, lang) {
           return true
         }
         export function endMic() {}
+        export const listMicrophones = async () => []
+        export const watchMicrophones = () => () => {}
       `,
     }),
   )

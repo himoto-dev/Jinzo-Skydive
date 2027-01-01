@@ -132,7 +132,8 @@ export async function listMicrophones(mediaDevices = globalThis.navigator?.media
   for (const device of devices) {
     if (!device || device.kind !== 'audioinput') continue
     const deviceId = normalizeDeviceId(device.deviceId)
-    if (!deviceId || seen.has(deviceId)) continue
+    // Windows lists the default microphone again as "communications".
+    if (!deviceId || deviceId === 'communications' || seen.has(deviceId)) continue
     seen.add(deviceId)
     inputs.push({
       deviceId,

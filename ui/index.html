@@ -360,10 +360,11 @@
                 <option value="qwen3">高精度多语 · Qwen3-ASR 0.6B (838 MB)</option>
                 <option value="multilingual">多语言 · Whisper Base (198 MB)</option>
               </select>
-              <div class="row wizVoiceBtns">
-                <button id="wizDownloadVoice" type="button" class="outline compactBtn" hidden>下载语音包</button>
-                <button id="wizTestMic" type="button" class="outline compactBtn">测试麦克风</button>
-              </div>
+              <button id="wizDownloadVoice" type="button" class="outline compactBtn" hidden>下载语音包</button>
+            </div>
+            <div class="between wizVoiceControls">
+              <select id="wizMicDevice" aria-label="麦克风" autocomplete="off"></select>
+              <button id="wizTestMic" type="button" class="outline compactBtn">测试麦克风</button>
             </div>
             <meter id="wizMicLevel" min="0" max="1" value="0" aria-label="输入音量" hidden></meter>
             <p id="wizVoiceNote" class="launchNote" role="status" hidden></p>
@@ -637,6 +638,11 @@
             </div>
           </div>
           <p id="voiceNote" class="launchNote" role="status" hidden></p>
+          <div class="between settingsRow" id="micRow">
+            <label class="settingsItemTitle" for="micDevice">麦克风</label>
+            <select id="micDevice" autocomplete="off"></select>
+          </div>
+          <p id="micNote" class="launchNote" role="status" hidden></p>
         </section>
 
         <section class="settingsCard" id="settingsItemShortcuts" aria-label="快捷键">

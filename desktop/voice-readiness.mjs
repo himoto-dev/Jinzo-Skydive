@@ -804,3 +804,16 @@ export class VoiceOnset {
     if (final) this.firstPacket = undefined
   }
 }
+
+// The check only lets Settings show microphone names. Every recording asks through request,
+// which stays closed until listening or the microphone test starts.
+export function micPermissions({ isOwn, capturing }) {
+  const own = (wc, permission) => isOwn(wc) && permission === 'media'
+  return {
+    check: (wc, permission, _origin, details) => own(wc, permission) && details?.mediaType !== 'video',
+    request(wc, permission, callback, details) {
+      const types = details?.mediaTypes ?? []
+      callback(own(wc, permission) && capturing() && types.length > 0 && types.every((t) => t === 'audio'))
+    },
+  }
+}

@@ -434,7 +434,7 @@ export function codexPrepareErrorMessage(code) {
   return t('官方登录组件下载失败，请重试或选择离线导入组件包。')
 }
 
-export function createLaunch({ call, connected, getCfg }) {
+export function createLaunch({ call, connected, getCfg, micDeviceId }) {
   let caps = null
   let currentStep = 'welcome'
   let intent = 'apikey'
@@ -535,7 +535,10 @@ export function createLaunch({ call, connected, getCfg }) {
       }
       check.capturing = true
       if ($('wizMicLevel')) $('wizMicLevel').hidden = false
+      let missing = false
       const opened = await openMic(16000, {
+        deviceId: micDeviceId(),
+        onFallback: () => (missing = true),
         onSamples(samples) {
           if (check !== micCheck) return
           let peak = 0
@@ -550,8 +553,9 @@ export function createLaunch({ call, connected, getCfg }) {
         },
       })
       if (check !== micCheck) return
-      if (!opened) {
-        stopCheck()
+      // The test is about the chosen microphone, so never pass it with another one.
+      if (!opened || missing) {
+        stopCheck(missing ? t('所选麦克风未接入，请接入或选择其他麦克风。') : '')
         return
       }
       check.timer = setTimeout(() => {

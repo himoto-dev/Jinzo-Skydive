@@ -137,6 +137,7 @@ const sources = {
     'launch.mjs',
     'mac-start.mjs',
     'media.mjs',
+    'mic-choice.mjs',
     'overlay.html',
     'overlay.mjs',
     'progress-bubble.mjs',

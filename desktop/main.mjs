@@ -25,7 +25,7 @@ import {
   createCapsuleShellController,
   resolveWakeDisplay,
 } from './capsule-layout.mjs'
-import { VoiceOnset, createStableFinalGate, createVoiceReadiness } from './voice-readiness.mjs'
+import { VoiceOnset, createStableFinalGate, createVoiceReadiness, micPermissions } from './voice-readiness.mjs'
 import { createKnownAppIndex, executeKnownAppAction } from './known-apps.mjs'
 import { createModelConnectionPool, createWakeWarmup, resolveSelectedModelEndpoint } from './instant-warmup.mjs'
 import { createSetup } from './setup.mjs'
@@ -2197,15 +2197,12 @@ async function commitPttMic(pttId) {
 
 function permissionHandlers() {
   const profile = win.webContents.session
-  const audioOnly = (wc, permission, _origin, details) =>
-    wc === win.webContents &&
-    permission === 'media' &&
-    (mic || testingMic) &&
-    details?.mediaType !== 'video'
-  profile.setPermissionCheckHandler(audioOnly)
-  profile.setPermissionRequestHandler((wc, permission, callback, details) => {
-    callback(!!(audioOnly(wc, permission) && details.mediaTypes?.every((t) => t === 'audio')))
+  const { check, request } = micPermissions({
+    isOwn: (wc) => wc === win.webContents,
+    capturing: () => Boolean(mic || testingMic),
   })
+  profile.setPermissionCheckHandler(check)
+  profile.setPermissionRequestHandler(request)
 }
 
 async function installSpeechPack(pack, { resume = true } = {}) {
