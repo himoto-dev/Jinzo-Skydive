@@ -44,6 +44,7 @@ import { browserAddress, quickPlan, withdrawnAddress } from './fast.mjs'
 import { formatFollowUpRevision, validateFollowUpDecision } from './follow-up.mjs'
 import { compactHistoryMilestones, normalizeRevisions } from './context-compaction.mjs'
 import { planLocal, withdrawnCommand as withdrawn } from './local.mjs'
+import { handsOff } from './other-assistant.mjs'
 import { claimedJapanese, controlJapanese, correctionJapanese, isJapanese, newTaskJapanese } from './japanese.mjs'
 
 export const COUNTDOWN_MS = 2500
@@ -465,6 +466,49 @@ function focusName(host, focus) {
     const label = name.trim()
     if (label && label !== String(focus).trim()) return label
   } catch {}
+}
+
+function windowTitle(host, focus) {
+  try {
+    return host.windowTitle?.(focus)
+  } catch {}
+}
+
+// The person asked Skydive, not the AI assistant that happens to be in front.
+function checkHandOff(host, task, a, config, signal) {
+  if (!config.desktop || config.guide || task.flow) return
+  const goal = [task.goal, ...(task.revisions ?? [])].join('\n')
+  const typed = task.history.findLast((b) => b.name === 'type')?.text
+  const passes = () => {
+    if (!a.messageReview && host.launcherOpen?.()) return ''
+    const focus = host.focusToken?.()
+    return handsOff(goal, a, { app: focusName(host, focus), title: windowTitle(host, focus) }, typed)
+  }
+  if (passes()) return confirmHandOff(passes, task, a, config, signal)
+}
+
+async function confirmHandOff(passes, task, a, config, signal) {
+  // A search box that was just opened can take a moment to come to the front.
+  for (let waited = 0; waited < 1000; waited += 100) {
+    await delay(100, signal)
+    if (!passes()) return
+  }
+  rejectHandOff(task, a, config)
+}
+
+function rejectHandOff(task, a, config) {
+  const fallbackError = Error('前台是其他 AI 助手，已停止输入。若要交给它，请在指令中写明它的名字')
+  if (task.handOff || !canRecoverValidation(task, config)) throw fallbackError
+  task.handOff = true
+  throw new StalePlan('validation', {
+    data: {
+      rejectedAction: a.name,
+      reason:
+        'This would pass the request on to another AI assistant, which the person did not ask for. Nothing was typed. ' +
+        'Do the work yourself in the app that the request needs. Open that app from the taskbar, Start menu, Dock or Spotlight if it is not in front.',
+    },
+    fallbackError,
+  })
 }
 
 function oneInteraction(batch) {
@@ -1174,6 +1218,24 @@ export class Session {
     return () => {
       if (this.voiceHold === hold) this.voiceHold = null
       release.abort()
+    }
+  }
+
+  // The person is writing in Skydive's own box. An action would move the keyboard to another
+  // app and the rest of the text with it, so the next one waits. Unlike speech, this never
+  // cuts off an action that has already started.
+  holdTyping(on) {
+    if (Boolean(this.typingHold) === on) return
+    this.typingHold?.abort()
+    this.typingHold = on ? new AbortController() : null
+  }
+
+  // A spoken command can replace the task while the person is still writing, so this outlives tasks.
+  async waitForTyping(signal) {
+    while (this.typingHold) {
+      const pending = AbortSignal.any([signal, this.typingHold.signal])
+      if (!pending.aborted) await new Promise((resolve) => pending.addEventListener('abort', resolve, { once: true }))
+      signal.throwIfAborted()
     }
   }
 
@@ -1963,6 +2025,7 @@ export class Session {
       }
       this.update('running', '正在打开网址', { kind: 'navigate' })
       while (this.voiceHold?.task === task) await this.waitForVoiceInput(task, parent)
+      if (this.typingHold) await this.waitForTyping(parent)
       parent.throwIfAborted()
       await untilAbort(this.host.openAddress(task.navigation, parent), parent)
       parent.throwIfAborted()
@@ -2138,7 +2201,11 @@ export class Session {
       }
       if (a.name === 'movePanel' && !cfg.desktop) throw Error('只能在桌面模式下移动控制条')
       if (cfg.guide && !visibleOnly.has(a.name)) throw Error('仅标注模式下不能操作界面，请改用“圈出”或“指出”')
-      if (!task.local && !task.workflow) checkModelStep(task, a, cfg)
+      if (!task.local && !task.workflow) {
+        checkModelStep(task, a, cfg)
+        const checking = checkHandOff(this.host, task, a, cfg, signal)
+        if (checking) await checking
+      }
       if (
         !task.local &&
         !task.workflow &&
@@ -2738,6 +2805,7 @@ export class Session {
     let announced = false
     for (;;) {
       if (guardVoice && this.voiceHold?.task === task) await this.waitForVoiceInput(task, signal)
+      if (guardVoice && this.typingHold) await this.waitForTyping(signal)
       if (task.flow?.hold) await task.flow.wait(signal, true)
       signal.throwIfAborted()
       const epoch = task.voiceEpoch
@@ -2774,6 +2842,7 @@ export class Session {
       announced = true
       signal.throwIfAborted()
       if (task.flow?.hold) continue
+      if (guardVoice && this.typingHold) continue
       if (!guardVoice || (epoch === task.voiceEpoch && this.voiceHold?.task !== task)) break
     }
     assertFocus()

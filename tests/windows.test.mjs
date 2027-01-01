@@ -997,3 +997,14 @@ test('Windows finds the window of a named app by its title or program', () => {
   assert.equal(driver.appWindow(['Excel']), null)
   assert.equal(driver.appWindow(['', undefined]), null)
 })
+
+test('the window title is read only for the window that was checked', () => {
+  const { driver, api } = fixture()
+  const target = driver.foreground()
+  assert.equal(driver.windowTitle(target), '')
+  api.title = () => 'Claude'
+  assert.equal(driver.windowTitle(target), 'Claude')
+  for (const other of ['999:1', '', undefined, 'x:y']) assert.equal(driver.windowTitle(other), '')
+  driver.close()
+  assert.equal(driver.windowTitle(target), '')
+})

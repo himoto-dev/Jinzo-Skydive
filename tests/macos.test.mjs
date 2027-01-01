@@ -6,7 +6,7 @@ import {
   CG_CURSOR_WINDOW_LEVEL,
   CG_DOCK_WINDOW_LEVEL,
   openMac,
-  shouldSkipMacWindow,
+  isMacLauncher, shouldSkipMacWindow,
 } from '../desktop/macos.mjs'
 import { keys } from '../src/actions.mjs'
 
@@ -534,4 +534,29 @@ test('macOS does not report its own scrolling as the user scrolling', () => {
   hardware++
   assert.notEqual(driver.sample().wheelSeq, before)
   driver.close()
+})
+
+test('the macOS window title is empty without the API, the permission or an open driver', () => {
+  const { driver, api } = fixture()
+  const target = driver.foreground()
+  assert.equal(driver.windowTitle(target), '')
+  api.windowTitle = (id) => (id === target ? 'Claude' : '')
+  assert.equal(driver.windowTitle(target), 'Claude')
+  assert.equal(driver.windowTitle(target + 1), '')
+  driver.close()
+  assert.equal(driver.windowTitle(target), '')
+})
+
+test('a macOS launcher that takes the keyboard without becoming the front app is reported', () => {
+  const { driver, api } = fixture()
+  assert.equal(driver.launcherOpen(), false)
+  api.launcherOpen = () => true
+  assert.equal(driver.launcherOpen(), true)
+  driver.close()
+  assert.equal(driver.launcherOpen(), false)
+  const open = { bundleId: 'com.apple.Spotlight', width: 640, height: 56 }
+  assert.equal(isMacLauncher(open), true)
+  assert.equal(isMacLauncher({ ...open, width: 28, height: 24 }), false, 'the menu bar icon')
+  assert.equal(isMacLauncher({ ...open, bundleId: 'com.anthropic.claudefordesktop' }), false)
+  assert.equal(isMacLauncher({ ...open, bundleId: '' }), false)
 })

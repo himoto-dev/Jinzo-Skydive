@@ -207,7 +207,7 @@ let shortcut = ''
 let shortcutConflicts = { toggle: false, globalPtt: false }
 
 const primaryInstance = claimSingleInstance(app, () =>
-  trayController ? trayController.handleSecondInstance() : revealWindow(win),
+  trayController ? trayController.handleSecondInstance() : revealWindow(win, { app }),
 )
 const speech = new SpeechPool()
 let quitCleanup = 'idle'
@@ -741,6 +741,8 @@ const host = {
       }
     : {}),
   focusName: (focus) => control?.driver.focusName?.(focus),
+  windowTitle: (focus) => control?.driver.windowTitle?.(focus),
+  launcherOpen: () => control?.driver.launcherOpen?.(),
   async openAddress({ url, edge }, signal) {
     if (session.config.dryRun) throw Error('预演模式下禁止打开外部链接或应用')
     signal.throwIfAborted()
@@ -1522,7 +1524,7 @@ async function wakeFromBackground({ expand = true, fromTrayReveal = false } = {}
       capsuleShell?.wake?.({ expand })
     } else {
       if (!fromTrayReveal && trayController?.isHidden?.()) trayController.reveal()
-      else revealWindow(win)
+      else revealWindow(win, { app })
     }
     return { restored: Boolean(control) }
   }
@@ -1583,7 +1585,7 @@ async function wakeFromBackground({ expand = true, fromTrayReveal = false } = {}
       if (capsuleShell) {
         capsuleShell.wake({ expand })
       } else {
-        revealWindow(win)
+        revealWindow(win, expand ? { app } : {})
       }
       return { restored: true }
     } catch (err) {
@@ -1595,7 +1597,7 @@ async function wakeFromBackground({ expand = true, fromTrayReveal = false } = {}
         (setup?.status?.().source === 'locked' || !defaultVisionSlot(config) ? 'desktop' : 'welcome')
       send('configured', { ...session.config, launchStep: fallbackStep })
       send('openLaunch', { step: fallbackStep, error: err?.message || '' })
-      revealWindow(win)
+      revealWindow(win, expand ? { app } : {})
       return { restored: false, fallbackStep }
     }
   })()
@@ -2927,6 +2929,7 @@ function lifecycleControls() {
         control.observe()
       session.review(data.id, data.accept === true, { verifyInput: data.verifyInput === true })
     },
+    typing: (on) => session.holdTyping(on === true),
     pause() {
       yieldController?.cancel?.('manual-pause')
       supersedeSpeech()
@@ -3181,7 +3184,7 @@ else
             void wakeFromBackground({ expand: true, fromTrayReveal: true })
             return
           }
-          revealWindow(win)
+          revealWindow(win, { app })
         },
         onSelectWorkspace: () => {
           void (async () => {
@@ -3229,7 +3232,7 @@ else
             } else if (control) {
               capsuleShell?.wake?.({ expand: true })
             } else {
-              revealWindow(win)
+              revealWindow(win, { app })
             }
             send('openSettings', { fromTray: true })
           })()
@@ -3260,6 +3263,7 @@ else
         trayController?.refreshMenu()
       },
       onLayoutApplied: () => refreshPanelOrder(),
+      activateApp: () => process.platform === 'darwin' && app.focus({ steal: true }),
     })
     const isX11Session = process.platform === 'linux' && !isWaylandSession()
     const isMacSession = process.platform === 'darwin'
@@ -3377,12 +3381,14 @@ else
     win.on('blur', () => {
       refreshPanelOrder()
       if (recordingShortcuts) setShortcutRecording(false)
+      session.holdTyping(false)
       send('windowFocus', false)
     })
     win.on('focus', () => {
       send('windowFocus', true)
     })
     win.on('hide', () => {
+      session.holdTyping(false)
       if (recordingShortcuts) setShortcutRecording(false)
       wakeWarmup.suspend()
       if (!mic) speech.close()

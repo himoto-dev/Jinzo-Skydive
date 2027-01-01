@@ -13,7 +13,7 @@ const chrome = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
 ].filter(Boolean).find(existsSync)
 
-async function open(t, settings = {}) {
+async function open(t, settings = {}, { focused = true } = {}) {
   const server = start(0)
   await once(server, 'listening')
   t.after(() => server.close())
@@ -21,6 +21,7 @@ async function open(t, settings = {}) {
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 760, height: 620 }, locale: 'ja' })
   page.setDefaultTimeout(5000)
+  if (!focused) await page.addInitScript(() => { document.hasFocus = () => false })
   await page.addInitScript((settings) => {
     window.calls = []
     window.sky = {
@@ -90,4 +91,67 @@ test('マイクがないときの英語のエラーを、そのまま出さな�
   await page.waitForFunction(() => document.getElementById('panel').dataset.phase === 'error')
   const text = await page.locator('#status').textContent()
   assert.match(text, /マイクの接続を確認/)
+})
+
+test('作業中に打ち始めたら操作を待たせ、送るか消すか離れたら続けさせる', { skip: !chrome }, async (t) => {
+  const { page, send } = await open(t)
+  const typing = () => page.evaluate(() => window.calls.filter(([op]) => op === 'typing').map(([, on]) => on))
+  await page.locator('#prompt').fill('電卓で計算して')
+  assert.deepEqual(await typing(), [], '作業していないときは知らせない')
+  await page.locator('#prompt').fill('')
+  await send('state', { phase: 'running', text: '電卓を開いています', goal: '電卓', id: 1 })
+  await page.locator('#prompt').click()
+  assert.deepEqual(await typing(), [true], '1文字目を打つ前から待つ')
+  await page.keyboard.type('や')
+  assert.deepEqual(await typing(), [true])
+  assert.match(await page.locator('#status').textContent(), /待っています/)
+  await send('state', { phase: 'thinking', text: '', goal: '電卓', id: 1 })
+  assert.match(await page.locator('#status').textContent(), /待っています/, '状態が変わっても、待っていることがわかる')
+  // 消してすぐは、打ち直すかもしれないので少し待つ
+  await page.keyboard.press('Backspace')
+  assert.deepEqual(await typing(), [true])
+  await page.waitForFunction(() => window.calls.some(([op, on]) => op === 'typing' && on === false))
+  assert.deepEqual(await typing(), [true, false])
+  assert.doesNotMatch(await page.locator('#status').textContent(), /待っています/)
+  await page.keyboard.type('やめて')
+  await send('windowFocus', false)
+  assert.deepEqual(await typing(), [true, false, true, false])
+  await send('windowFocus', true)
+  await page.keyboard.press('Enter')
+  const last = await page.evaluate(() => window.calls.filter(([op]) => ['typing', 'submit'].includes(op)).slice(-2))
+  assert.deepEqual(last, [['submit', 'やめて'], ['typing', false]], '先に送ってから、作業を進めさせる')
+})
+
+test('入力欄が選ばれていないときは、先にクリックするよう案内する', { skip: !chrome }, async (t) => {
+  const { page, send } = await open(t)
+  const hint = () => page.locator('#prompt').getAttribute('placeholder')
+  await send('windowFocus', false)
+  assert.match(await hint(), /クリック/)
+  await send('windowFocus', true)
+  assert.doesNotMatch(await hint(), /クリック/)
+  // 呼び出したら、クリックしなくてもそのまま打てる
+  await page.evaluate(() => document.activeElement?.blur())
+  await send('windowFocus', false)
+  await send('windowFocus', true)
+  await page.keyboard.type('電卓')
+  assert.equal(await page.locator('#prompt').inputValue(), '電卓')
+})
+
+test('起動したとき選ばれていなければ、最初からクリックするよう案内する', { skip: !chrome }, async (t) => {
+  const { page } = await open(t, {}, { focused: false })
+  assert.match(await page.locator('#prompt').getAttribute('placeholder'), /クリック/)
+})
+
+test('打っている途中で作業が入れ替わっても、自動の確認が進んでも、待ち続ける', { skip: !chrome }, async (t) => {
+  const { page, send } = await open(t)
+  const typing = () => page.evaluate(() => window.calls.filter(([op]) => op === 'typing').map(([, on]) => on))
+  await send('state', { phase: 'running', text: '', goal: '電卓', id: 1 })
+  await page.locator('#prompt').click()
+  await page.keyboard.type('やっぱり')
+  assert.deepEqual(await typing(), [true])
+  await send('state', { phase: 'thinking', text: '', goal: 'メモ帳', id: 2 })
+  assert.deepEqual(await typing(), [true])
+  await send('state', { phase: 'review', text: '「保存」をクリックしますか？', goal: 'メモ帳', id: 2, review: '「保存」を押します' })
+  assert.deepEqual(await typing(), [true], '確認を待つ間も続ける')
+  assert.match(await page.locator('#status').textContent(), /保存/, '確認の文は隠さない')
 })

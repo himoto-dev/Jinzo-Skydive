@@ -253,6 +253,14 @@ const MAC_SYSTEM_CHROME_BUNDLES = new Set([
 ])
 const MAC_SYSTEM_CHROME_OWNERS = new Set(['Dock', 'Control Center', 'Notification Center'])
 
+// These take the keyboard while the app behind them stays the front app.
+const MAC_LAUNCHERS = new Set(['com.apple.Spotlight', 'com.raycast.macos', 'com.runningwithcrayons.Alfred'])
+
+export function isMacLauncher({ bundleId, width, height }) {
+  // Their menu bar icons are always on the screen, and are small.
+  return MAC_LAUNCHERS.has(bundleId) && width >= 300 && height >= 40
+}
+
 export function shouldSkipMacWindow(win) {
   const { layer = 0, owner, bundleId, trial, excludeSystemChrome } = win
   if (!trial && layer !== 0) return true
@@ -343,12 +351,18 @@ function macApi({ systemPreferences }) {
   const kPid = cfString(null, 'kCGWindowOwnerPID', utf8Encoding)
   const kNumber = cfString(null, 'kCGWindowNumber', utf8Encoding)
   const kOwner = cfString(null, 'kCGWindowOwnerName', utf8Encoding)
+  const kName = cfString(null, 'kCGWindowName', utf8Encoding)
   const kBounds = cfString(null, 'kCGWindowBounds', utf8Encoding)
   const kAlpha = cfString(null, 'kCGWindowAlpha', utf8Encoding)
   const intBuf = Buffer.alloc(4)
   const doubleBuf = Buffer.alloc(8)
   const rectBuf = Buffer.alloc(32)
-  const strBuf = Buffer.alloc(256)
+  const strBuf = Buffer.alloc(4096)
+  const textOf = (ref) => {
+    if (!ref || !cfStringChars(ref, strBuf, strBuf.length, utf8Encoding)) return ''
+    const nul = strBuf.indexOf(0)
+    return strBuf.toString('utf8', 0, nul >= 0 ? nul : strBuf.length)
+  }
   const poolPush = objc.func('void *objc_autoreleasePoolPush()')
   const poolPop = objc.func('void objc_autoreleasePoolPop(void *)')
   const utf8 = objc.func('objc_msgSend', 'str', ['void *', 'void *'])
@@ -372,7 +386,7 @@ function macApi({ systemPreferences }) {
       release(event)
     }
   }
-  function findWindow({ pos = null, target = null, area = null, minSize = 2, excludeSystemChrome = false, trial = false } = {}) {
+  function findWindow({ pos = null, target = null, area = null, minSize = 2, excludeSystemChrome = false, trial = false, launcher = false } = {}) {
     // kCGWindowListOptionOnScreenOnly (1) | kCGWindowListExcludeDesktopElements (16)
     const list = copyWindowInfo(17, 0)
     if (!list) return null
@@ -395,7 +409,7 @@ function macApi({ systemPreferences }) {
         const layerRef = kLayer && dictValue(dict, kLayer)
         if (!layerRef || !cfNumber(layerRef, 3, intBuf)) continue
         const layer = intBuf.readInt32LE(0)
-        if (!trial && layer !== 0) continue
+        if (!trial && !launcher && layer !== 0) continue
         if (trial && layer < 0) continue
         const pidRef = kPid && dictValue(dict, kPid)
         if (!pidRef || !cfNumber(pidRef, 3, intBuf)) continue
@@ -412,13 +426,12 @@ function macApi({ systemPreferences }) {
         if (w < minSize || h < minSize) continue
         if (pos && (pos.x < x || pos.x >= x + w || pos.y < y || pos.y >= y + h)) continue
         if (area && (x + w <= area.x || x >= area.x + area.width || y + h <= area.y || y >= area.y + area.height)) continue
-        const ownerRef = kOwner && dictValue(dict, kOwner)
-        let owner = ''
-        if (ownerRef && cfStringChars(ownerRef, strBuf, strBuf.length, utf8Encoding)) {
-          const nul = strBuf.indexOf(0)
-          owner = strBuf.toString('utf8', 0, nul >= 0 ? nul : strBuf.length)
-        }
+        const owner = textOf(kOwner && dictValue(dict, kOwner))
         const bundleId = bundleOf(ownerPid)
+        if (launcher) {
+          if (isMacLauncher({ bundleId, width: w, height: h })) return { ownerPid }
+          continue
+        }
         if (shouldSkipMacWindow({ layer, owner, bundleId, trial, excludeSystemChrome, dockLevel, cursorLevel })) {
           continue
         }
@@ -426,7 +439,8 @@ function macApi({ systemPreferences }) {
           const number = kNumber && dictValue(dict, kNumber)
           return number && cfNumber(number, 3, intBuf) ? { ownerPid, windowId: intBuf.readUInt32LE(0) } : null
         }
-        return { ownerPid, bounds: { x, y, width: w, height: h } }
+        // The title is empty until screen recording is allowed.
+        return { ownerPid, bounds: { x, y, width: w, height: h }, ...(target && { title: textOf(kName && dictValue(dict, kName)) }) }
       }
       return null
     } finally {
@@ -437,7 +451,7 @@ function macApi({ systemPreferences }) {
   return {
     close() {
       release(source)
-      for (const ref of [kLayer, kPid, kNumber, kOwner, kBounds, kAlpha]) {
+      for (const ref of [kLayer, kPid, kNumber, kOwner, kName, kBounds, kAlpha]) {
         if (ref) release(ref)
       }
     },
@@ -455,6 +469,11 @@ function macApi({ systemPreferences }) {
       if (!Number.isInteger(id) || id <= 0) return null
       return findWindow({ target: id })?.bounds ?? null
     },
+    windowTitle(id) {
+      if (!Number.isInteger(id) || id <= 0) return ''
+      return findWindow({ target: id })?.title ?? ''
+    },
+    launcherOpen: () => Boolean(findWindow({ launcher: true })),
     topWindowInArea(area) {
       if (!area || !Number.isFinite(area.width) || !Number.isFinite(area.height)) return null
       return findWindow({ area, minSize: 80, excludeSystemChrome: true })
@@ -568,6 +587,8 @@ export function openMac(platform, _display, api = macApi(platform)) {
     windowBounds: (id) => (!closed && typeof api.windowBounds === 'function' ? api.windowBounds(id) : null),
     topWindowInArea: (area) => (!closed && typeof api.topWindowInArea === 'function' ? api.topWindowInArea(area) : null),
     focusName: (id) => !closed && api.focusName?.(id),
+    windowTitle: (id) => (!closed && api.windowTitle?.(id)) || '',
+    launcherOpen: () => !closed && Boolean(api.launcherOpen?.()),
     bundleId: (id) => (!closed && api.bundleId?.(id)) || '',
     // Unlike Windows, an app can be in front without any window.
     running: (id) => !closed && Boolean(api.exists(id)),

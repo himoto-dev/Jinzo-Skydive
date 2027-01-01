@@ -184,6 +184,10 @@ function user32() {
   const isVisible = lib.func('int IsWindowVisible(uintptr_t)')
   const windowStyle = lib.func('int32_t GetWindowLongW(uintptr_t, int)')
   const windowText = lib.func('int GetWindowTextW(uintptr_t, void *, int)')
+  const titleOf = (hwnd) => {
+    const buf = Buffer.alloc(1024)
+    return buf.toString('utf16le', 0, Math.max(0, windowText(hwnd, buf, buf.length / 2)) * 2)
+  }
   const cloaked = Buffer.alloc(4)
   const physicalCursor = lib.func('int GetPhysicalCursorPos(void *)')
   const cursorPoint = Buffer.alloc(8)
@@ -224,6 +228,7 @@ function user32() {
     },
     activate: lib.func('int SetForegroundWindow(uintptr_t)'),
     state,
+    title: titleOf,
     // Visible windows of other programs, front to back.
     appWindows() {
       const list = []
@@ -232,9 +237,8 @@ function user32() {
         cloaked.fill(0)
         // Suspended Store apps stay "visible" but are hidden by the compositor.
         if (!frameBounds(hwnd, 14, cloaked, cloaked.length) && cloaked.readUInt32LE()) continue
-        const buf = Buffer.alloc(1024)
-        const length = windowText(hwnd, buf, buf.length / 2)
-        if (length > 0) list.push({ hwnd, title: buf.toString('utf16le', 0, length * 2) })
+        const title = titleOf(hwnd)
+        if (title) list.push({ hwnd, title })
       }
       return list
     },
@@ -489,6 +493,11 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
     focusName(target) {
       const [hwnd, pid] = target.split(':')
       if (!closed && windowId(BigInt(hwnd)) === target) return api.processName?.(Number(pid))
+    },
+    windowTitle(target) {
+      const [hwnd] = String(target).split(':')
+      if (!closed && /^\d+$/.test(hwnd) && windowId(BigInt(hwnd)) === target) return api.title?.(BigInt(hwnd)) ?? ''
+      return ''
     },
     // The frontmost window of an app, by its title ("Untitled - Notepad") or program.
     appWindow(names) {

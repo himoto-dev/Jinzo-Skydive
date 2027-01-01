@@ -92,6 +92,11 @@ let speechPack = 'zh-en'
 let speechLanguage = ['ja', 'zh'].includes(lang) ? lang : 'en'
 let updateState = null
 let lastRenderedState = { phase: 'idle' }
+let statusText = ''
+let typingHeld = false
+let typingStage = ''
+let typingTimer = null
+let submitting = false
 let yieldActive = false
 let yieldNotice = null
 let progressBubble = null
@@ -298,12 +303,45 @@ $('panel').addEventListener('pointerdown', () => {
 })
 field.addEventListener('focus', () => {
   if (shellMode === 'capsule') ensureExpandedSpotlight()
+  syncTyping(true)
   refresh()
   syncSlashMenuForInput()
 })
 field.addEventListener('blur', () => {
   refresh()
 })
+field.addEventListener('pointerdown', () => {
+  if (!field.value) typingStage = ''
+  syncTyping(true)
+})
+
+// While a task runs, its next action would take the keyboard to another app, and the rest of
+// the text with it. Hold that action from the click until the text is sent, cleared or left.
+function syncTyping(byUser = false) {
+  if (submitting) return
+  const writing =
+    Boolean(native && cfg.desktop) &&
+    ['running', 'thinking', 'review'].includes(phase) &&
+    document.body.dataset.winFocused !== 'no' &&
+    document.activeElement === field
+  const stage = !writing ? '' : field.value ? 'draft' : 'empty'
+  if (stage === typingStage) return
+  clearTimeout(typingTimer)
+  if (stage === 'empty' && byUser) {
+    typingStage = stage
+    typingTimer = setTimeout(() => holdTyping(false), 3000)
+    return holdTyping(true)
+  }
+  typingStage = stage
+  holdTyping(stage === 'draft')
+}
+
+function holdTyping(on) {
+  if (typingHeld === on) return
+  typingHeld = on
+  if (phase !== 'review') $('status').textContent = on ? t('等你输完后继续…') : statusText
+  call('typing', on).catch(() => {})
+}
 
 // --- `/` Workflow Popover (Slash Picker + 1-Click Delete + 1-Click Save + Params) ---
 
@@ -644,7 +682,9 @@ function refresh() {
     retryHint,
     partialTranscript,
     draftValue: field.value,
+    focused: !native || document.body.dataset.winFocused !== 'no',
   })
+  syncTyping()
   field.placeholder = t(composer.placeholderKey)
   field.dataset.status = composer.status
   field.dataset.hasDraft = String(composer.hasDraft)
@@ -794,7 +834,11 @@ function render(state = { phase: 'idle' }) {
     canSaveLastWorkflow = false
   }
 
-  if (displayText) {
+  statusText = displayText
+  if (typingHeld && !state.answer && phase !== 'review') {
+    $('status').textContent = t('等你输完后继续…')
+    $('status').removeAttribute('title')
+  } else if (displayText) {
     $('status').textContent = displayText
     if (phase === 'running' && !state.answer && cleanStatus && cleanStatus.length <= 48) {
       $('status').title = cleanStatus
@@ -1376,11 +1420,16 @@ async function submit(raw) {
     return
   }
   closeWorkflowPopover()
+  // Send first, then let the task go on: no old action may slip in between.
+  submitting = typingHeld
   field.value = ''
   if (cfg.desktop && document.activeElement === field) field.blur()
   refresh()
   try {
-    await call('submit', value)
+    const sent = call('submit', value)
+    submitting = false
+    syncTyping()
+    await sent
   } catch (e) {
     report(e)
   }
@@ -1634,6 +1683,18 @@ function event(op, data) {
     case 'windowFocus':
       document.body.dataset.winFocused = data === false ? 'no' : 'yes'
       if (data === false && modePopoverOpen) closeModePopover(true)
+      if (
+        data !== false &&
+        document.activeElement === document.body &&
+        phase !== 'review' &&
+        $('launch').hidden &&
+        !settingsOpen &&
+        !modePopoverOpen &&
+        !wfPopoverMode
+      )
+        field.focus({ preventScroll: true })
+      syncTyping(true)
+      refresh()
       break
     case 'openLaunch': {
       closeModePopover(false)
@@ -2608,11 +2669,15 @@ if (native) {
       .catch(report)
   }
 
+  document.body.dataset.winFocused ??= document.hasFocus() ? 'yes' : 'no'
+  refresh()
   window.addEventListener('focus', () => {
     document.body.dataset.winFocused = 'yes'
+    refresh()
   })
   window.addEventListener('blur', () => {
     document.body.dataset.winFocused = 'no'
+    refresh()
     if (recordingShortcutSlot) {
       setRecordingSlot(null)
       refreshShortcuts()
@@ -2722,6 +2787,7 @@ $('compose').onsubmit = (e) => {
 }
 
 field.oninput = () => {
+  syncTyping(true)
   refresh()
   syncSlashMenuForInput()
 }

@@ -804,6 +804,7 @@ export function createCapsuleShellController({
   onHideToTray = null,
   onModeChange = null,
   onLayoutApplied = null,
+  activateApp = null,
   platform = process.platform,
 } = {}) {
   let mode = 'panel'
@@ -926,6 +927,7 @@ export function createCapsuleShellController({
         if (win && !win.isDestroyed?.()) {
           if (win.isMinimized?.()) win.restore?.()
           win.show?.()
+          if (expand) activateApp?.()
           win.focus?.()
         }
       }
@@ -956,6 +958,8 @@ export function createCapsuleShellController({
       if (win.isMinimized?.()) win.restore?.()
       win.show?.()
     }
+    // Unlocking the computer wakes the bar without expand: that must not take the keyboard.
+    if (expand) activateApp?.()
     win?.focus?.()
     mode = targetMode
     lastVisibleMode = targetMode

@@ -111,6 +111,7 @@ const sources = {
     'japanese.mjs',
     'local.mjs',
     'openai-models.mjs',
+    'other-assistant.mjs',
     'paused-questions.mjs',
     'planning-turn.mjs',
     'safety-floor.mjs',

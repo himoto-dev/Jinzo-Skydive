@@ -13,6 +13,7 @@ export function computeComposerState({
   retryHint = '',
   partialTranscript = '',
   draftValue = '',
+  focused = true,
 } = {}) {
   const hasDraft = typeof draftValue === 'string' && draftValue.length > 0
 
@@ -26,11 +27,14 @@ export function computeComposerState({
   else if (active && paused) status = 'paused'
   else if (active) status = 'active'
 
-  const placeholderKey = active
-    ? paused
-      ? '输入新指令，或点右侧继续…'
-      : '输入新的指令以调整…'
-    : '输入或说出指令…'
+  // Keys go to another app until the box is clicked, so never invite typing before that.
+  const placeholderKey = !focused
+    ? '点击此处输入指令…'
+    : active
+      ? paused
+        ? '输入新指令，或点右侧继续…'
+        : '输入新的指令以调整…'
+      : '输入或说出指令…'
 
   let liveKind = ''
   let liveTextKey = ''
