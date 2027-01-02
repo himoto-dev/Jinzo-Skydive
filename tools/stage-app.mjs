@@ -111,6 +111,7 @@ const sources = {
     'fast.mjs',
     'follow-up.mjs',
     'key-detect.mjs',
+    'keys.mjs',
     'japanese.mjs',
     'local.mjs',
     'openai-models.mjs',

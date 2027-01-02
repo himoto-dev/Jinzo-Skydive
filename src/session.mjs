@@ -41,10 +41,11 @@ import { PlanningTurn, StalePlan, untilAbort } from './planning-turn.mjs'
 import { changeIntent, explain, localReply, progressOf, questionKind, requestClauses } from './paused-questions.mjs'
 import { Activity, TaskBudget, isPlainReceiptText } from './activity.mjs'
 import { createTaskProgress, oscillatingScroll, planStableBatch } from './task-progress.mjs'
-import { browserAddress, quickPlan, withdrawnAddress } from './fast.mjs'
+import { browserAddress, namesKey, quickPlan, withdrawnAddress } from './fast.mjs'
 import { formatFollowUpRevision, validateFollowUpDecision } from './follow-up.mjs'
 import { compactHistoryMilestones, normalizeRevisions } from './context-compaction.mjs'
 import { planLocal, withdrawnCommand as withdrawn } from './local.mjs'
+import { movesFocus, repeatsWell, worksUnseen } from './keys.mjs'
 import { handsOff } from './other-assistant.mjs'
 import { claimedJapanese, controlJapanese, correctionJapanese, isJapanese, newTaskJapanese } from './japanese.mjs'
 
@@ -113,23 +114,7 @@ export async function openPractice(session, configure, trial) {
 }
 
 const clicks = new Set(['click', 'doubleClick', 'rightClick'])
-const repeatableNavKeys = new Set(['up', 'down', 'left', 'right', 'pageup', 'pagedown', 'tab', 'shift+tab'])
-const focusShiftKeys = new Set([
-  'tab',
-  'shift+tab',
-  'escape',
-  'enter',
-  'shift+enter',
-  'space',
-  'primary+f',
-  'primary+k',
-  'primary+l',
-  'primary+t',
-  'primary+shift+t',
-  'primary+n',
-  'primary+tab',
-  'primary+shift+tab',
-])
+const mayMoveFocus = (key) => movesFocus(key) || key === 'shift+enter' || key === 'space'
 const isInput = (a) => !visibleOnly.has(a.name) && a.name !== 'move'
 
 function canRecoverValidation(task, config) {
@@ -140,7 +125,7 @@ function canRecoverValidation(task, config) {
 
 function canRepeatNavigation(task, a, config) {
   if (!config.desktop || config.guide || task.flow) return false
-  if (a.name !== 'scroll' && !(a.name === 'key' && repeatableNavKeys.has(a.key))) return false
+  if (a.name !== 'scroll' && !(a.name === 'key' && repeatsWell(a.key))) return false
   if (task.before == null || task.frame == null || task.frame === task.before) return false
   const recent = task.history.slice(-6)
   return recent.length < 6 || !recent.every((old) => describe(old) === describe(a))
@@ -405,7 +390,7 @@ function checkModelStep(task, a, config) {
     const acted = task.history.some(isInput)
     const changedSetting = task.history.some((b) => b.name === 'setting' && b.ok)
     if (task.turn && task.verifiedTurn === task.turn) return
-    if (acted && !task.recoveredVerified && (task.before == null || task.frame == null || task.before === task.frame))
+    if (acted && !task.recoveredVerified && !lastWorksUnseen(task.history) && (task.before == null || task.frame == null || task.before === task.frame))
       throw Error('未观察到界面变化，无法确认操作结果，请检查屏幕')
     if (
       config.desktop &&
@@ -456,6 +441,11 @@ function checkModelStep(task, a, config) {
     }
     throw fallbackError
   }
+}
+
+function lastWorksUnseen(history) {
+  const last = history.at(-1)
+  return last?.name === 'key' && worksUnseen(last.key)
 }
 
 function focusChanged(host, expected) {
@@ -759,7 +749,7 @@ async function modelPlan(host, task, config, memory, signal, { focus, inputHeld,
         before != null &&
         frame != null &&
         frame === before &&
-        (task.unchangedConsecutive ?? 0) === 0 &&
+        ((task.unchangedConsecutive ?? 0) === 0 || lastWorksUnseen(history)) &&
         canRecoverValidation({ ...task, frame }, config)
       ) {
         unchangedTurn = true
@@ -772,9 +762,15 @@ async function modelPlan(host, task, config, memory, signal, { focus, inputHeld,
                 ? 'The previous click (' +
                   describe(prev) +
                   ') produced no visible change on the screen. If you clicked a text input to focus it, emit primary+a (if replacing) and type directly without clicking it again; otherwise adjust your coordinates or try another control (put any coordinate-adjustment explanation in "note", never in "review").'
-                : 'The previous action (' +
+                : lastWorksUnseen(history)
+                  ? 'The key ' +
+                    prev.key +
+                    ' was pressed. It often changes nothing on the screen, so this is not a failure. Do not press it again. Continue with the next requested step, or return done and say that the key was pressed.'
+                  : 'The previous action (' +
                   (prev ? describe(prev) : 'input') +
-                  ') produced no visible change on the screen. Try a different control, adjusted coordinates, or another key, or explain why you are blocked.',
+                  ') produced no visible change on the screen. ' +
+                  (prev?.name === 'key' ? 'Do not replace a key the person named. Otherwise try' : 'Try') +
+                  ' a different control, adjusted coordinates, or another key, or explain why you are blocked.',
           }
         }
       }
@@ -2405,6 +2401,7 @@ export class Session {
         ? quickPlan(task.goal, cfg, previous, performance.now(), this.host.knownApps?.())
         : null
     task.local = cfg.mode === 'local' || !!quick
+    task.namedKey = cfg.mode === 'vision' && quick?.[0]?.name === 'key' && quick.length === 2 && namesKey(task.goal)
     this.update('thinking', '正在观察与规划…')
     signal.throwIfAborted()
     if (!task.local) task.activity.route = cfg.mode
@@ -2650,7 +2647,7 @@ export class Session {
       previousSend: task.previousSend,
       sensitiveDraft: task.sensitiveDraft,
       multilineDraft: task.multilineDraft,
-      local: task.local,
+      local: task.local && !task.namedKey,
       external: task.external,
       voice: Boolean(task.voice),
       live: false,
@@ -3169,7 +3166,7 @@ export class Session {
         } else {
           task.verifiedTarget = null
         }
-      } else if (a.name === 'key' && focusShiftKeys.has(a.key)) {
+      } else if (a.name === 'key' && mayMoveFocus(a.key)) {
         task.verifiedTarget = null
       }
     }

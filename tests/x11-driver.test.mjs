@@ -2,8 +2,8 @@
 // including on Linux. No test connects to an X display, reads keys or moves a cursor.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { openX11, panelOwnsX11Focus } from '../desktop/x11.mjs'
-import { keys } from '../src/actions.mjs'
+import { openX11, panelOwnsX11Focus, x11KeyName } from '../desktop/x11.mjs'
+import { baseKeys } from '../src/keys.mjs'
 
 function fixture() {
   const codes = new Map([
@@ -45,6 +45,12 @@ function fixture() {
     ['v', 55],
     ['x', 53],
     ['z', 52],
+    ['win', 133],
+    ['alt', 64],
+    ['f5', 71],
+    ['/', 61],
+    ['?', 61],
+    ['plus', 86],
   ])
   const env = {
     events: [],
@@ -201,8 +207,8 @@ test('X11 focus state uses the native panel handle and refuses unknown ownership
   assert.deepEqual(driver.focusState(panel), { panel: false, external: null })
 })
 
-test('X11 shortcuts enforce the allowlist and block input when physical modifiers or Esc are held', () => {
-  const { env, driver } = fixture()
+test('X11 shortcuts press every named key and block input when physical modifiers or Esc are held', () => {
+  const { env, driver, api } = fixture()
   driver.key('primary+shift+z')
   assert.deepEqual(env.events, [
     ['key', 37, true],
@@ -212,8 +218,10 @@ test('X11 shortcuts enforce the allowlist and block input when physical modifier
     ['key', 50, false],
     ['key', 37, false],
   ])
-  assert.throws(() => driver.key('primary+v'), /不支持/)
-  assert.throws(() => driver.key('a'), /不支持/)
+  assert.throws(() => driver.key('Ctrl+V'), /不支持/)
+  // This keyboard has no such key.
+  assert.throws(() => driver.key('hankaku'), /当前键盘布局不支持/)
+  assert.equal(env.events.length, 6)
   env.pressed.add(37) // Control_L held physically
   assert.throws(() => driver.key('enter'), /X11/)
   assert.throws(() => driver.move({ x: 10, y: 10 }), /X11/)
@@ -225,7 +233,18 @@ test('X11 shortcuts enforce the allowlist and block input when physical modifier
     assert.throws(() => driver.key('enter'), /X11/)
     env.pressed.clear()
   }
-  for (const key of keys) driver.key(key)
+  api.shifted = (name) => name === '?'
+  for (const [key, ...codes] of [['primary+v', 37, 55], ['alt+tab', 64, 23], ['win', 133], ['f5', 71], ['a', 38], ['?', 50, 61], ['primary+shift+?', 37, 50, 61], ['primary+/', 37, 61]]) {
+    env.events.length = 0
+    driver.key(key)
+    assert.deepEqual(env.events, [...codes.map((code) => ['key', code, true]), ...codes.toReversed().map((code) => ['key', code, false])], key)
+  }
+})
+
+test('X11 key names match the names of the X library', () => {
+  for (const [key, name] of [['f5', 'F5'], ['win', 'Super_L'], ['alt', 'Alt_L'], ['primary', 'Control_L'], ['enter', 'Return'], ['hankaku', 'Zenkaku_Hankaku'], ['?', 'question'], ['-', 'minus'], ['plus', 'KP_Add'], ['a', 'a'], ['5', '5'], ['Shift_L', 'Shift_L']])
+    assert.equal(x11KeyName(key), name)
+  for (const key of baseKeys) assert.match(x11KeyName(key), /^(?:[a-z0-9]|[A-Za-z][A-Za-z0-9_]+)$/, key)
 })
 
 test('X11 sample scales pointer coordinates and reports Esc, buttons and typing', () => {

@@ -19,7 +19,7 @@ import {
   readVirtualScreen,
   virtualMousePoint,
 } from '../desktop/windows.mjs'
-import { keys } from '../src/actions.mjs'
+import { baseKeys } from '../src/keys.mjs'
 
 const MOVE_VIRTUAL = 0x0001 | 0x4000 | 0x8000
 
@@ -334,8 +334,9 @@ test('Windows checks ownership before restoring focus and rejects its own window
   assert.deepEqual(env.batches, [])
 })
 
-test('Windows shortcuts send one approved chord and release keys in reverse order', () => {
-  const { env, driver } = fixture()
+test('Windows shortcuts send one chord and release keys in reverse order', () => {
+  const { env, driver, api } = fixture()
+  api.charKey = () => 0xbd
   driver.key('primary+shift+z')
   assert.deepEqual(env.batches[0], [
     [17, 0, 0],
@@ -350,13 +351,49 @@ test('Windows shortcuts send one approved chord and release keys in reverse orde
     [37, 0, 1],
     [37, 0, 3],
   ])
-  assert.throws(() => driver.key('primary+v'))
-  assert.throws(() => driver.key('alt+tab'))
+  // Only the exact names are keys here. Spelling is settled before a driver sees it.
+  for (const key of ['Ctrl+V', 'bogus', 'primary', 'win+l']) assert.throws(() => driver.key(key), /不支持/, key)
   env.held.add(0x11)
   assert.throws(() => driver.key('enter'))
   assert.equal(env.batches.length, 2)
   env.held.clear()
-  for (const key of keys) driver.key(key)
+  for (const key of baseKeys) driver.key(key)
+})
+
+test('Windows sends the real key code, its place on the keyboard and the extended flag', () => {
+  const { env, driver, api } = fixture()
+  // What MapVirtualKeyW and VkKeyScanW answer on a Japanese keyboard.
+  api.scanOf = (code) => ({ 0x11: 0x1d, 0x10: 0x2a, 0x12: 0x38, 0x5b: 0x5b, 0x56: 0x2f, 0x09: 0x0f, 0x74: 0x3f, 0x27: 0x4d, 0xbd: 0x0c, 0xbb: 0x27, 0x44: 0x20, 0x6b: 0x4e, 0xbf: 0x35 })[code] ?? 0
+  api.charKey = (char) => ({ '-': 0xbd, '=': 0x1bd, '?': 0x1bf, '@': 0xc0, '€': -1, '[': 0x6db })[char] ?? -1
+  const down = (key) => {
+    driver.key(key)
+    const sent = env.batches.at(-1)
+    const half = sent.length / 2
+    assert.deepEqual(sent.slice(half), sent.slice(0, half).reverse().map(([code, scan, flags]) => [code, scan, flags | 2]), key)
+    return sent.slice(0, half)
+  }
+  assert.deepEqual(down('primary+v'), [[0x11, 0x1d, 0], [0x56, 0x2f, 0]])
+  assert.deepEqual(down('alt+tab'), [[0x12, 0x38, 0], [0x09, 0x0f, 0]])
+  assert.deepEqual(down('win+d'), [[0x5b, 0x5b, 1], [0x44, 0x20, 0]])
+  assert.deepEqual(down('win'), [[0x5b, 0x5b, 1]])
+  assert.deepEqual(down('f5'), [[0x74, 0x3f, 0]])
+  assert.deepEqual(down('shift+right'), [[0x10, 0x2a, 0], [0x27, 0x4d, 1]])
+  // Zoom uses the key next to Enter. Alone, the number pad types "+" on any keyboard.
+  assert.deepEqual(down('primary+plus'), [[0x11, 0x1d, 0], [0xbb, 0x27, 0]])
+  assert.deepEqual(down('plus'), [[0x6b, 0x4e, 0]])
+  assert.deepEqual(down('primary+-'), [[0x11, 0x1d, 0], [0xbd, 0x0c, 0]])
+  // "=" and "?" need Shift on this keyboard, once.
+  assert.deepEqual(down('='), [[0x10, 0x2a, 0], [0xbd, 0x0c, 0]])
+  assert.deepEqual(down('primary+shift+?'), [[0x11, 0x1d, 0], [0x10, 0x2a, 0], [0xbf, 0x35, 0]])
+  // Japanese mode keys carry their own place, and Print Screen is an extended key.
+  assert.deepEqual(down('hankaku'), [[0x19, 0x29, 0]])
+  assert.deepEqual(down('muhenkan'), [[0x1d, 0x7b, 0]])
+  assert.deepEqual(down('printscreen'), [[0x2c, 0x37, 1]])
+  const count = env.batches.length
+  // A character that this keyboard only makes with AltGr, or not at all.
+  assert.throws(() => driver.key('['), /不支持/)
+  assert.throws(() => driver.key(']'), /不支持/)
+  assert.equal(env.batches.length, count)
 })
 
 test('Windows encodes UTF-16 without splitting a surrogate pair across batches', async () => {

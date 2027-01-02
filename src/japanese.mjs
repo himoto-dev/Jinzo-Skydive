@@ -4,6 +4,8 @@
 // 文全体が決まった形に一致したときだけ置き換える。条件・否定・余計な語が残る文は null を返し、
 // 短い命令としては実行しない。日本語は動詞と否定が文末に来るので、必ず文末まで照合する。
 
+import { namedKey } from './keys.mjs'
+
 const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u
 
 // 漢字だけでは中国語と区別できないので、かなの有無で見分ける。
@@ -49,6 +51,9 @@ const phrases = [
   ['下線(?:を(?:引く|引いて|付ける|付けて|つける|つけて))?', 'underline'],
   ['(?:すべて|全て|全部)を?選択(?:する|して)?|全選択(?:する|して)?', 'select all'],
   ['元に戻(?:す|して)|アンドゥ', 'undo'],
+  ['コピー(?:する|して)?', 'copy'],
+  ['(?:貼り付け|はりつけ)(?:る|て)?|ペースト(?:する|して)?', 'paste'],
+  ['切り取(?:る|って)|切り取り(?:する|して)?|カット(?:する|して)?', 'cut'],
   ['やり直(?:し|す|して)|リドゥ', 'redo'],
   ['(?:この)?ページ(?:内|の中)?(?:を|で)?検索(?:する|して)?', 'find'],
   ['(?:ページの)?(?:一番上|いちばん上|先頭)(?:(?:まで|へ|に)(?:スクロール(?:する|して)?|移動(?:する|して)?|戻(?:る|って))?)?', 'scroll to top'],
@@ -68,28 +73,27 @@ const scrolls = [
   re(`(?:${LITTLE})?スクロール(アップ|ダウン)${DO}()()()`),
 ]
 
-const keyNames = {
-  エンター: 'enter', リターン: 'enter', enter: 'enter', return: 'enter',
-  エスケープ: 'escape', esc: 'escape', escape: 'escape',
-  スペース: 'space', space: 'space', タブ: 'tab', tab: 'tab',
-  バックスペース: 'backspace', backspace: 'backspace', デリート: 'delete', delete: 'delete',
-  上矢印: 'up', 下矢印: 'down', 左矢印: 'left', 右矢印: 'right',
-  ホーム: 'home', home: 'home', エンド: 'end', end: 'end',
-  pageup: 'pageup', pagedown: 'pagedown',
+// 「3回」「三度」。回数は何かを決まった数だけ押すときに使う。
+const KANJI_DIGITS = '一二三四五六七八九'
+const TIMES = '([\\d０-９]{1,2}|[一二三四五六七八九十]{1,3})\\s*[回度]'
+function countOf(text) {
+  if (!text) return 1
+  if (/^\d+$/.test(halfWidth(text))) return Number(halfWidth(text))
+  const kanji = /^(?:([一二三四五六七八九])?(十))?([一二三四五六七八九])?$/u.exec(text)
+  return kanji ? (kanji[2] ? (KANJI_DIGITS.indexOf(kanji[1] ?? '一') + 1) * 10 : 0) + (kanji[3] ? KANJI_DIGITS.indexOf(kanji[3]) + 1 : 0) : 0
 }
 
-function keyName(text) {
-  const key = halfWidth(text)
-    .toLowerCase()
-    .replace(/\s*キー$/u, '')
-    .replace(/コントロール|control/gu, 'ctrl')
-    .replace(/シフト/gu, 'shift')
-    .replace(/コマンド/gu, 'command')
-    .replace(/オプション/gu, 'alt')
-    .replace(/\s*\+\s*/g, '+')
-    .trim()
-  if (Object.hasOwn(keyNames, key)) return keyNames[key]
-  return /^(?:(?:ctrl|cmd|command|shift|alt)\+)+(?:[a-z0-9]|f\d{1,2}|tab|enter|home|end|up|down|left|right)$/.test(key) ? key : null
+const HIT = '(?:押す|押して|押下(?:する|して)?|叩く|叩いて|たたく|たたいて)'
+const pressing = re(`(?:もう\\s*[一1１][回度]\\s*)?(?:${TIMES}(?:だけ|ほど)?\\s*)?([\\s\\S]+?)\\s*(?:を|[、,])?\\s*(?:${TIMES}(?:だけ|ほど|連続で|続けて)?\\s*)?(?:(?:同時|一緒|いっしょ)に\\s*)?${HIT}`)
+
+// 「Ctrl+Vを押して」「コントロールを押しながらCを押して」「バックスペースを3回押して」。
+// 画面のボタンの名前かもしれないもの（「5を押して」「メニューを押して」）は、キーとして扱わない。
+function keyPress(s) {
+  const m = pressing.exec(s.replace(/\s*を?\s*(?:押しながら|押したまま(?:で)?)[、,\s]*/u, '+'))
+  const named = m && namedKey(m[2])
+  const times = m && (m[1] && m[3] ? 0 : countOf(m[1] ?? m[3]))
+  if (!named || named.button || !times) return null
+  return `press ${named.key}${named.sure ? ' key' : ''}${times > 1 ? ` ${times} times` : ''}`
 }
 
 // 名前に条件や別の動作が混ざっているときは、項目名とみなさない。
@@ -160,11 +164,8 @@ export function fromJapanese(text) {
   const wait = /^([\d０-９]+(?:[.．][\d０-９]+)?)\s*(ミリ秒|秒)(?:間)?(?:待つ|待って|待機(?:する|して)?)$/u.exec(s)
   if (wait) return `wait ${Math.round(Number(halfWidth(wait[1])) * (wait[2] === '秒' ? 1000 : 1))}`
 
-  const pressed = /^([\s\S]+?)を\s*(?:押す|押して|押下(?:する|して)?)$/u.exec(s)
-  const key = pressed && keyName(pressed[1])
-  if (key) return `press ${key}`
-  // 送れないキーを、同じ名前のボタンとして探さない。
-  if (pressed && /^f\d{1,2}\s*(?:キー)?$/iu.test(halfWidth(pressed[1]).trim())) return null
+  const press = keyPress(s)
+  if (press) return press
 
   const title = /^(?:ポスターの)?タイトルを\s*(?:「([^「」\r\n]{1,90})」|([^「」をに、。\r\n]{1,90}))に(?:変更(?:する|して)?|変え(?:る|て)|する|して)$/u.exec(s)
   if (title) return `Change title to ${title[1] ?? title[2].trim()}`

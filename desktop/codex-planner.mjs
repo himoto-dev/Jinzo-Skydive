@@ -40,7 +40,7 @@ export const ACTION_OUTPUT_SCHEMA = {
         additionalProperties: false,
         required: [
           'name', 'x', 'y', 'x2', 'y2', 'width', 'height', 'shape',
-          'points', 'dx', 'dy', 'text', 'key', 'ms', 'color', 'label', 'corner',
+          'points', 'dx', 'dy', 'text', 'key', 'times', 'ms', 'color', 'label', 'corner',
           'target', 'observationId', 'expectedEffect', 'note', 'review', 'messageReview',
           'verifiedStep', 'stepEvidence', 'topic', 'item', 'value',
         ],
@@ -64,6 +64,7 @@ export const ACTION_OUTPUT_SCHEMA = {
           dy: { type: ['integer', 'null'] },
           text: { type: ['string', 'null'] },
           key: { type: ['string', 'null'] },
+          times: { type: ['integer', 'null'] },
           ms: { type: ['integer', 'null'] },
           color: { type: ['string', 'null'] },
           label: { type: ['string', 'null'] },

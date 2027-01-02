@@ -1,26 +1,28 @@
 import { createRequire } from 'node:module'
 import { endianness } from 'node:os'
-import { delay, keys } from '../src/actions.mjs'
+import { delay } from '../src/actions.mjs'
+import { isKey, isReservedKey, symbolKeys } from '../src/keys.mjs'
 import { projectWindowBounds } from '../src/viewport.mjs'
 
+// Names of the X library (keysymdef.h). Letters, digits and names not listed stay as they are.
 const keyNames = {
-  primary: 'Control_L',
-  shift: 'Shift_L',
-  enter: 'Return',
-  tab: 'Tab',
-  escape: 'Escape',
-  space: 'space',
-  backspace: 'BackSpace',
-  delete: 'Delete',
-  home: 'Home',
-  end: 'End',
-  left: 'Left',
-  right: 'Right',
-  up: 'Up',
-  down: 'Down',
-  pageup: 'Page_Up',
-  pagedown: 'Page_Down',
+  primary: 'Control_L', shift: 'Shift_L', alt: 'Alt_L', win: 'Super_L',
+  enter: 'Return', tab: 'Tab', escape: 'Escape', space: 'space', backspace: 'BackSpace', delete: 'Delete', insert: 'Insert',
+  home: 'Home', end: 'End', left: 'Left', right: 'Right', up: 'Up', down: 'Down', pageup: 'Page_Up', pagedown: 'Page_Down',
+  printscreen: 'Print', menu: 'Menu',
+  hankaku: 'Zenkaku_Hankaku', henkan: 'Henkan_Mode', muhenkan: 'Muhenkan', kana: 'Hiragana_Katakana', eisu: 'Eisu_toggle',
+  volumeup: 'XF86AudioRaiseVolume', volumedown: 'XF86AudioLowerVolume', volumemute: 'XF86AudioMute',
+  playpause: 'XF86AudioPlay', nexttrack: 'XF86AudioNext', previoustrack: 'XF86AudioPrev',
+  // The number pad types "+" without Shift on every keyboard.
+  plus: 'KP_Add', '-': 'minus', '=': 'equal', '[': 'bracketleft', ']': 'bracketright', '\\': 'backslash', ';': 'semicolon',
+  "'": 'apostrophe', ',': 'comma', '.': 'period', '/': 'slash', '`': 'grave', '!': 'exclam', '@': 'at', '#': 'numbersign',
+  $: 'dollar', '%': 'percent', '^': 'asciicircum', '&': 'ampersand', '*': 'asterisk', '(': 'parenleft', ')': 'parenright',
+  _: 'underscore', '{': 'braceleft', '}': 'braceright', '|': 'bar', ':': 'colon', '"': 'quotedbl', '<': 'less', '>': 'greater',
+  '?': 'question', '~': 'asciitilde',
 }
+for (let i = 1; i <= 24; i++) keyNames['f' + i] = 'F' + i
+const symbols = new Set(symbolKeys)
+export const x11KeyName = (name) => keyNames[name] ?? name
 
 const modifierNames = ['Control_L', 'Control_R', 'Shift_L', 'Shift_R', 'Alt_L', 'Alt_R', 'Super_L', 'Super_R']
 const inputError = 'X11 未接受输入，请检查窗口和权限'
@@ -529,6 +531,7 @@ function x11Api(focusOnly = false) {
   const sync = x.func('int XSync(void *, int)')
   const symbol = x.func('unsigned long XStringToKeysym(const char *)')
   const code = x.func('unsigned char XKeysymToKeycode(void *, unsigned long)')
+  const symbolAt = x.func('unsigned long XkbKeycodeToKeysym(void *, unsigned char, int, int)')
   const pointer = x.func(
     'int XQueryPointer(void *, unsigned long, _Out_ unsigned long *, _Out_ unsigned long *, _Out_ int *, _Out_ int *, _Out_ int *, _Out_ int *, _Out_ unsigned int *)',
   )
@@ -542,7 +545,13 @@ function x11Api(focusOnly = false) {
   return {
     ...focus(connection, windows),
     flush,
-    scanCode: (name) => code(connection, symbol(keyNames[name] ?? name)),
+    scanCode: (name) => code(connection, symbol(x11KeyName(name))),
+    // Whether the key types this character only together with Shift.
+    shifted(name) {
+      const wanted = symbol(x11KeyName(name))
+      const at = (level) => symbolAt(connection, code(connection, wanted), 0, level)
+      return at(0) !== wanted && at(1) === wanted
+    },
     focusName: (id) => windows().focusName(id),
     windowRect: (id) => windows().windowRect(id),
     windowStack: () => windows().windowStack(),
@@ -754,7 +763,10 @@ export function openX11({ clipboard, screen }, display, api = x11Api()) {
 
   function sendKey(name) {
     available()
-    const codes = name.split('+').map((part) => api.scanCode(part))
+    const parts = name.split('+')
+    const base = parts.at(-1)
+    if (symbols.has(base) && !parts.includes('shift') && api.shifted?.(base)) parts.splice(-1, 0, 'shift')
+    const codes = parts.map((part) => api.scanCode(part))
     if (codes.some((c) => !c)) throw Error('当前键盘布局不支持此快捷键')
     try {
       for (const c of codes) api.key(c, true)
@@ -875,7 +887,7 @@ export function openX11({ clipboard, screen }, display, api = x11Api()) {
       if (dy || dx) api.flush()
     },
     key(name) {
-      if (!keys.has(name)) throw Error('不支持这个按键组合')
+      if (!isKey(name) || isReservedKey(name)) throw Error('不支持这个按键组合')
       if (!foreground()) throw Error('无法确认目标窗口，已取消输入')
       sendKey(name)
     },

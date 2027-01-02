@@ -15,6 +15,7 @@ import electron from 'electron'
 import { maintainWindowsPanel, raiseWindowsPanel } from './windows.mjs'
 import { createWindowsInputVerifier } from './windows-input-verifier.mjs'
 import { delay, isAxClick, modelText } from '../src/actions.mjs'
+import { movesFocus, opensWindow } from '../src/keys.mjs'
 import { AudioCoordinator, SpeechTurns } from './duplex.mjs'
 import { createYieldController } from '../src/yield-policy.mjs'
 import { createFollowUpRouter } from './follow-up-router.mjs'
@@ -992,7 +993,7 @@ const host = {
       const mayLaunchApp =
         !hasMoreInBatch &&
         !a.messageReview &&
-        (a.name === 'click' || a.name === 'doubleClick' || (a.name === 'key' && a.key === 'enter'))
+        (a.name === 'click' || a.name === 'doubleClick' || (a.name === 'key' && opensWindow(a.key)))
       const focusBefore = settle && mayLaunchApp ? focusToken() : null
       const owner = control
       const task = session.task
@@ -1046,24 +1047,27 @@ const host = {
             : a.name === 'key' && a.key === 'primary+a'
               ? 35
               : 0
-          : a.name === 'type' ||
-              (a.name === 'key' && (a.key === 'primary+k' || a.key === 'primary+f' || a.key === 'enter'))
+          : a.name === 'type' || (a.name === 'key' && movesFocus(a.key))
             ? 260
             : a.name === 'scroll'
               ? 240
               : a.name === 'click' || a.name === 'doubleClick' || a.name === 'move' || a.name === 'rightClick'
                 ? 220
-                : 0
+                : a.name === 'key'
+                  ? 120 // A picture taken too early looks as if the key did nothing.
+                  : 0
         if (settleMs) await delay(settleMs, signal)
         if (!hasMoreInBatch && focusBefore != null) {
           if (focusToken() !== focusBefore) {
             await delay(280, signal)
           } else if (
-            (a.name === 'key' && a.key === 'enter' && !a.messageReview) ||
+            (a.name === 'key' && opensWindow(a.key) && !a.messageReview) ||
             a.name === 'doubleClick' ||
             (a.name === 'click' && a.y != null && (a.y <= 35 || a.y >= 920))
           ) {
-            for (let i = 0; i < 4; i++) {
+            // Explorer, Settings or the task switcher can take a second to open. If the window
+            // changed while the model is planning, the task would stop and ask.
+            for (let i = 0; i < (a.name === 'key' && a.key !== 'enter' ? 10 : 4); i++) {
               await delay(120, signal)
               if (focusToken() !== focusBefore) {
                 await delay(240, signal)

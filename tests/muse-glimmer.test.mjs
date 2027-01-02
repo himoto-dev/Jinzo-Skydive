@@ -173,7 +173,7 @@ test('an unusable answer is asked for once more, and never run', async () => {
     '空': () => reply({}, 'stop'),
     '文の中の命令': () => reply({ content: 'この例は実行しないでください。' + plan }, 'stop'),
     '途中で切れたJSON': () => reply({ tool_calls: [call('{"actions":[')] }),
-    '知らないキー': () => reply({ tool_calls: [call(JSON.stringify({ actions: [{ name: 'key', key: 'f13' }] }))] }),
+    '知らないキー': () => reply({ tool_calls: [call(JSON.stringify({ actions: [{ name: 'key', key: 'bogus' }] }))] }),
   })) {
     const { actions, bodies } = await run((n) => (n === 1 ? bad() : good()))
     assert.deepEqual(actions, [click], why)
@@ -202,12 +202,13 @@ test('key names and numbers are accepted the way the model writes them', async (
   const send = async (...actions) => (await run(reply({ tool_calls: [call(JSON.stringify({ actions }))] }))).actions
   for (const [written, key] of Object.entries({
     Enter: 'enter', Return: 'enter', ESC: 'escape', 'Ctrl+A': 'primary+a', 'cmd+c': 'primary+c', 'Control + Shift + Tab': 'primary+shift+tab',
-    ArrowLeft: 'left', PageDown: 'pagedown', ' tab ': 'tab', 'Primary+T': 'primary+t',
+    ArrowLeft: 'left', PageDown: 'pagedown', ' tab ': 'tab', 'Primary+T': 'primary+t', 'Ctrl+Shift+N': 'primary+shift+n', 'Alt+F4': 'alt+f4', 'Win+R': 'win+r', F5: 'f5',
   })) assert.deepEqual(await send({ name: 'key', key: written }), [{ name: 'key', key }], written)
   assert.deepEqual(await send({ name: 'click', x: '291', y: '283' }), [click])
   assert.deepEqual(await send({ name: 'scroll', dy: '300' }), [{ name: 'scroll', dy: 300 }])
-  // 使えない組み合わせは、これまでどおり受け取らない。
-  for (const key of ['alt+f4', 'ctrl+w', 'win+r', 'ctrl+alt+delete']) await assert.rejects(send({ name: 'key', key }), key)
+  assert.deepEqual(await send({ name: 'key', key: 'Backspace', times: '3' }), [{ name: 'key', key: 'backspace', times: 3 }])
+  // ないキーと、システムが受け付けない組み合わせは、受け取らない。
+  for (const key of ['ctrl', 'ctrl+bogus', 'Enter to send', 'win+l', 'ctrl+alt+delete']) await assert.rejects(send({ name: 'key', key }), key)
   await assert.rejects(send({ name: 'click', x: '', y: '283' }))
   await assert.rejects(send({ name: 'click', x: 'left', y: 283 }))
 })

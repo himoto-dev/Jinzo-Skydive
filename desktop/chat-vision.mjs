@@ -1,4 +1,5 @@
-import { delay, keys, parseResult, sameAction } from '../src/actions.mjs'
+import { delay, parseResult, sameAction } from '../src/actions.mjs'
+import { normalizeKey } from '../src/keys.mjs'
 import { plannerInstructions, requestText, withScreenshotCoordinates } from './vision.mjs'
 import { StreamError, planDeadline, requestPlan } from './action-stream.mjs'
 import { isDeepSeekTextModel } from './text-model.mjs'
@@ -127,18 +128,10 @@ export function actToolText(message) {
   return name === actTool && typeof text === 'string' ? withUsableFields(text) : null
 }
 
-const keyNames = {
-  control: 'primary', ctrl: 'primary', cmd: 'primary', command: 'primary', meta: 'primary', return: 'enter', esc: 'escape',
-  del: 'delete', spacebar: 'space', arrowleft: 'left', arrowright: 'right', arrowup: 'up', arrowdown: 'down',
-}
-
 // "Enter", "Ctrl+A" and "500" are clear. Whatever is still unknown stays for the parser to reject.
 function withPlainValues(item) {
-  if (typeof item.key === 'string') {
-    const key = item.key.trim().toLowerCase().split(/\s*\+\s*/).map((part) => keyNames[part] ?? part).join('+')
-    if (keys.has(key)) item.key = key
-  }
-  for (const field of ['x', 'y', 'x2', 'y2', 'dx', 'dy', 'ms'])
+  if (typeof item.key === 'string') item.key = normalizeKey(item.key) ?? item.key
+  for (const field of ['x', 'y', 'x2', 'y2', 'dx', 'dy', 'ms', 'times'])
     if (typeof item[field] === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(item[field])) item[field] = Number(item[field])
 }
 

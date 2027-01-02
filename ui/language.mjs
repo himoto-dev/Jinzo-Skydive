@@ -1,5 +1,6 @@
 import { ja, jaMessages } from './ja.mjs'
 import { ptBR } from './pt-br.mjs'
+import { keyLabel } from '../src/keys.mjs'
 
 const requested =
   (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : '') ||
@@ -440,6 +441,9 @@ const translations = {
   "操作位置被控制条遮挡，请拖动控制条后重试": "The control bar overlaps the target. Drag it away and retry.",
   "仅标注模式下不能操作界面，请改用“圈出”或“指出”": "Guide only is enabled. Try “Circle Favorite”.",
   "不支持这个按键组合": "Unsupported shortcut.",
+  "该快捷键由系统保留，无法代为按下": "The system only accepts this shortcut from the keyboard. Press it yourself.",
+  "按键次数必须是 1 到 50": "A key can be pressed 1 to 50 times in a row.",
+  "切换窗口的快捷键每次只能按一下": "A shortcut that switches windows is pressed once at a time.",
   "动作坐标或数值超出范围": "Coordinates or values out of range.",
   "模型连接失败，请检查网络和基础地址": "Could not connect to the model. Check the endpoint.",
   "请在“隐私与安全性 → 辅助功能”中授权当前应用，然后重试": "Grant Accessibility access in Privacy & Security and retry.",
@@ -1364,6 +1368,9 @@ const spanishTranslations = {
   "The control bar overlaps the target. Drag it away and retry.": "La barra de control tapa el objetivo. Arrástrala y reintenta.",
   "Guide only is enabled. Try “Circle Favorite”.": "Solo guía está activo. Prueba “Encerrar Favorito”.",
   "Unsupported shortcut.": "Atajo no compatible.",
+  "The system only accepts this shortcut from the keyboard. Press it yourself.": "El sistema solo acepta este atajo desde el teclado. Púlsalo tú.",
+  "A key can be pressed 1 to 50 times in a row.": "Una tecla se puede pulsar de 1 a 50 veces seguidas.",
+  "A shortcut that switches windows is pressed once at a time.": "Un atajo que cambia de ventana se pulsa una vez cada vez.",
   "Coordinates or values out of range.": "Coordenadas o valores fuera de rango.",
   "Could not connect to the model. Check the endpoint.": "No se pudo conectar al modelo. Revisa la dirección.",
   "Grant Accessibility access in Privacy & Security and retry.": "Concede acceso de Accesibilidad en Privacidad y seguridad y reintenta.",
@@ -2256,7 +2263,13 @@ const checkpointStatus = {
   "Current target or privacy authorization is unavailable. Review the target before resuming.": ["当前目标或隐私授权不可用。请检查当前目标后再继续。", "El objetivo actual o la autorización de privacidad no están disponibles. Revisa el objetivo antes de reanudar."],
 }
 
+// "按下 primary+s ×3" names keys for programs. People read what is printed on their keyboard.
+const keyPlatform = globalThis.process?.platform ?? (/Mac/.test(globalThis.navigator?.platform ?? '') ? 'darwin' : '')
+const withKeyLabel = (text) =>
+  typeof text === 'string' ? text.replace(/^((?:预演：)?按下 )(\S+)(?=(?: ×\d+)?$)/, (_, verb, key) => verb + keyLabel(key, keyPlatform)) : text
+
 export function t(text) {
+  text = withKeyLabel(text)
   if (typeof text === 'string' && Object.hasOwn(checkpointStatus, text)) return pick(text, ...checkpointStatus[text])
   if (lang === 'zh' || !text) return text
   if (lang === 'ja' && typeof text === 'string') {

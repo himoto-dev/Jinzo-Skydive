@@ -60,8 +60,10 @@ test('追加の指示は、つなぎの言葉と一緒に意味を削らない',
 
 test('文字だけのモデルでも、かぎかっこのない説明を画面の文字として探さない', () => {
   const ocr = { desktop: true, mode: 'vision', localOcr: true }
-  for (const text of ['一番下の赤いボタンを押して', '右上の歯車をクリックして', 'F5を押して']) assert.equal(quickPlan(text, ocr) ?? null, null, text)
+  for (const text of ['一番下の赤いボタンを押して', '右上の歯車をクリックして', 'ホームを押して']) assert.equal(quickPlan(text, ocr) ?? null, null, text)
   assert.equal(quickPlan('「保存」を押して', ocr)[0].label, '保存')
+  // キーの名前がはっきりしているものは、画面から探さずに押す。
+  assert.equal(quickPlan('F5を押して', ocr)[0].key, 'f5')
 })
 
 test('キーの名前と、文字入力ではない「ちゃんと入力して」', () => {

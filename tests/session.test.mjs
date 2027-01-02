@@ -233,7 +233,8 @@ test('coordinates, control characters and tool names form a closed protocol', ()
     { ...click, x: -1 },
     { ...click, y: Infinity },
     { ...click, x: '123' },
-    { name: 'key', key: 'primary+q' },
+    { name: 'key', key: 'primary+bogus' },
+    { name: 'key', key: 'win+l' },
     { name: 'type', text: 'hello\n' },
     { name: 'exec' },
     { name: 'wait', ms: 99999 },
@@ -3448,6 +3449,45 @@ test('oscillating up/down scroll triggers validationFeedback so the planner reco
   assert.match(feedbacks[0].reason, /scrolling back and forth/i)
   assert.equal(actions.at(-1).name, 'click')
   assert.equal(actions.at(-1).note, 'replied 3/4')
+})
+
+// コピー、保存、半角/全角は、成功しても画面が変わらない。失敗と決めつけて、別のキーを押させない。
+test('a key that works without a visible change is not reported as failed', async () => {
+  const frozen = async (plan) => {
+    const feedback = []
+    const h = harness(
+      {
+        async plan(task) {
+          await task.observeAfterInput(async () => 'frozen', String)
+          if (task.validationFeedback) feedback.push(task.validationFeedback.reason)
+          return [plan[task.history.length] ?? done]
+        },
+      },
+      { desktop: true, mode: 'vision', fastClicks: true, countdown: false, quick: false },
+    )
+    const run = h.session.submit('ファイルを仕上げて')
+    for (let i = 0; i < 60 && !['done', 'error', 'paused'].includes(h.session.state.phase); i++) {
+      if (h.session.state.phase === 'review') h.session.review(h.session.state.id, true)
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    await run
+    return { ...h, feedback }
+  }
+  for (const key of ['primary+c', 'primary+s', 'hankaku', 'volumeup']) {
+    const { session, actions, feedback } = await frozen([{ name: 'key', key }])
+    assert.equal(session.state.phase, 'done', key)
+    assert.deepEqual(actions, [{ name: 'key', key }], key)
+    assert.match(feedback[0], /often changes nothing/, key)
+    assert.doesNotMatch(feedback[0], /Try a different control/, key)
+  }
+  const two = await frozen([{ name: 'key', key: 'primary+s' }, { name: 'key', key: 'primary+c' }])
+  assert.equal(two.session.state.phase, 'done')
+  assert.equal(two.actions.length, 2)
+  // 画面が変わるはずのキーは、変わらなければ完了にしない。
+  const open = await frozen([{ name: 'key', key: 'primary+p' }])
+  assert.equal(open.session.state.phase, 'error')
+  assert.match(open.session.state.text, /未观察到界面变化/)
+  assert.match(open.feedback[0], /do not replace a key the person named/i)
 })
 
 test('an unchanged desktop frame allows one corrective input with validationFeedback, still rejects done and double stall', async () => {

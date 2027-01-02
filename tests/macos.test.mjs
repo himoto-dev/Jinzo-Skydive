@@ -8,7 +8,6 @@ import {
   openMac,
   isMacLauncher, shouldSkipMacWindow,
 } from '../desktop/macos.mjs'
-import { keys } from '../src/actions.mjs'
 
 test('macOS reports complete Unicode code-point batches and uncertain release', async () => {
   const { driver, api } = fixture()
@@ -170,15 +169,16 @@ test('macOS checks process ownership before restoring focus and rejects its own 
   assert.deepEqual(env.events, [])
 })
 
-test('macOS shortcuts enforce the allowlist and refuse delivery while modifiers are held', () => {
+test('macOS shortcuts use the Mac key codes and refuse delivery while modifiers are held', () => {
   const { env, driver } = fixture()
   driver.key('primary+shift+z')
   assert.deepEqual(env.events.slice(0, 2), [
     ['key', 6, true, (1 << 20) | (1 << 17)],
     ['key', 6, false, (1 << 20) | (1 << 17)],
   ])
-  assert.throws(() => driver.key('primary+v'))
-  assert.throws(() => driver.key('a'))
+  // Keys a Mac does not have are refused instead of pressing something else.
+  for (const key of ['hankaku', 'win', 'win+d', 'printscreen', 'insert', 'alt', 'volumeup', '?']) assert.throws(() => driver.key(key), /Mac/, key)
+  assert.throws(() => driver.key('Cmd+V'), /不支持/)
   env.pressed.add(55)
   assert.throws(() => driver.key('enter'), /按住修饰键/)
   assert.equal(env.events.length, 2)
@@ -186,7 +186,17 @@ test('macOS shortcuts enforce the allowlist and refuse delivery while modifiers 
   env.pressed.add(53)
   assert.throws(() => driver.key('enter'), /按住 Esc/)
   env.pressed.clear()
-  for (const key of keys) driver.key(key)
+  const command = 1 << 20, option = 1 << 19, shift = 1 << 17
+  for (const [key, code, flags] of [
+    ['primary+v', 9, command], ['a', 0, 0], ['5', 23, 0], ['f5', 96, 0], ['f12', 111, 0], ['alt+shift+left', 123, option | shift],
+    // Alt+Tab switches apps everywhere, which is Command+Tab on a Mac.
+    ['alt+tab', 48, command], ['alt+shift+tab', 48, command | shift],
+    // The number pad has these at the same place on every keyboard.
+    ['primary+plus', 69, command], ['primary+-', 78, command], ['=', 81, 0], [',', 43, 0], ['kana', 104, 0], ['eisu', 102, 0],
+  ]) {
+    driver.key(key)
+    assert.deepEqual(env.events.slice(-2), [['key', code, true, flags], ['key', code, false, flags]], key)
+  }
   driver.key('shift+enter')
   driver.key('primary+x')
   driver.key('primary+tab')

@@ -1,24 +1,22 @@
 import { createRequire } from 'node:module'
 import { setTimeout as wait } from 'node:timers/promises'
-import { delay, keys } from '../src/actions.mjs'
+import { delay } from '../src/actions.mjs'
+import { isKey, isReservedKey } from '../src/keys.mjs'
 import { assertScreenUnlocked, classifyMacSystemWindow, macWindowLevels } from './window-policy.mjs'
 
 export { CG_DOCK_WINDOW_LEVEL, CG_CURSOR_WINDOW_LEVEL } from './window-policy.mjs'
 
+// Key positions. Letters, digits and , . / ; are at the same place on US and Japanese
+// keyboards. Other symbols are not, so only those on the number pad are here.
 const codes = {
-  a: 0,
-  s: 1,
-  f: 3,
-  z: 6,
-  x: 7,
-  c: 8,
-  b: 11,
-  t: 17,
-  i: 34,
-  u: 32,
-  l: 37,
-  k: 40,
-  n: 45,
+  a: 0, s: 1, d: 2, f: 3, h: 4, g: 5, z: 6, x: 7, c: 8, v: 9, b: 11, q: 12, w: 13, e: 14, r: 15, y: 16, t: 17,
+  o: 31, u: 32, i: 34, p: 35, l: 37, j: 38, k: 40, n: 45, m: 46,
+  1: 18, 2: 19, 3: 20, 4: 21, 5: 23, 6: 22, 7: 26, 8: 28, 9: 25, 0: 29,
+  ',': 43, '.': 47, '/': 44, ';': 41, plus: 69, '-': 78, '*': 67, '=': 81,
+  f1: 122, f2: 120, f3: 99, f4: 118, f5: 96, f6: 97, f7: 98, f8: 100, f9: 101, f10: 109, f11: 103, f12: 111,
+  f13: 105, f14: 107, f15: 113, f16: 106, f17: 64, f18: 79, f19: 80, f20: 90,
+  eisu: 102,
+  kana: 104,
   enter: 36,
   tab: 48,
   space: 49,
@@ -636,14 +634,18 @@ export function openMac(platform, _display, api = macApi(platform)) {
       else api.wheel(dy)
     },
     key(name) {
-      if (!keys.has(name)) throw Error('不支持这个按键组合')
-      const code = codes[name.split('+').at(-1)]
-      if (code == null) throw Error('不支持的 Mac 按键')
+      if (!isKey(name) || isReservedKey(name)) throw Error('不支持这个按键组合')
+      const held = name.split('+')
+      const base = held.pop()
+      const code = codes[base]
+      if (code == null || held.includes('win')) throw Error('不支持的 Mac 按键')
       guardFocus(foreground())
       // On macOS, Cmd+Tab invokes the system App Switcher; browser and editor tab
       // cycling uses Control+Tab / Control+Shift+Tab (kCGEventFlagMaskControl).
-      const primaryFlag = name === 'primary+tab' || name === 'primary+shift+tab' ? 1 << 18 : 1 << 20
-      const flags = (name.includes('primary+') ? primaryFlag : 0) | (name.includes('shift+') ? 1 << 17 : 0)
+      // "alt+tab" means switching apps on every system.
+      const tab = base === 'tab' ? { primary: 1 << 18, alt: 1 << 20 } : {}
+      const masks = { primary: 1 << 20, alt: 1 << 19, shift: 1 << 17, ...tab }
+      const flags = held.reduce((all, part) => all | masks[part], 0)
       try {
         api.key(code, true, flags)
       } finally {

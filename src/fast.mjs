@@ -1,6 +1,6 @@
 import { action } from './actions.mjs'
 import { conditionalJapanese, fromJapanese, fromJapaneseOpen } from './japanese.mjs'
-import { declined, parseControlNumberCommand, shortcut, withdrawn } from './local.mjs'
+import { declined, parseControlNumberCommand, pressCommand, shortcut, withdrawn } from './local.mjs'
 
 // Exact shortcuts only. The broad offline grammar must not swallow
 // conditions or negate a user's model request ("scroll down if ...").
@@ -284,6 +284,13 @@ export function matchKnownAppEntry(knownApps, query) {
   return { status: 'ambiguous', query, matches: matched }
 }
 
+// A model used to press these, so they ask for approval as a model's key does.
+const clipboardKeys = new Set(['primary+c', 'primary+v', 'primary+x'])
+export function namesKey(text) {
+  const s = text.trim().replace(/[。.!！]$/, '')
+  return Boolean(pressCommand(s)?.sure || clipboardKeys.has(shortcut(s)?.key))
+}
+
 export function quickPlan(text, cfg, previous, now = performance.now(), knownApps = cfg?.knownApps) {
   if (!cfg.desktop || !['vision', 'local'].includes(cfg.mode)) return null
   const command = withdrawn(text) || conditionalJapanese(text) ? text : (fromJapanese(text) ?? text)
@@ -308,6 +315,9 @@ export function quickPlan(text, cfg, previous, now = performance.now(), knownApp
     if (!query.trim() || query.length > 120) throw Error('请提供 1 到 120 个字符的查找内容')
     return [action({ name: 'key', key: 'primary+f' }), action({ name: 'type', text: query }), done]
   }
+  // A key that the person named is pressed as named. A model may pick another one.
+  const press = pressCommand(s)
+  if (press?.sure) return one({ name: 'key', key: press.key, times: press.times })
   const quick = shortcut(s)
   if (quick) return one(quick)
   const numbered = parseControlNumberCommand(s)

@@ -88,6 +88,31 @@ test('locked desktop refuses startup before sampling and closes the rejected dri
   assert.equal(closed, 1)
 })
 
+test('a repeated key is pressed that many times, and stops when the window changes', async (t) => {
+  const { control, state, driver } = harness(t)
+  await control.perform({ name: 'key', key: 'backspace', times: 3 }, {})
+  assert.deepEqual(state.events, Array(3).fill(['key', 'backspace']))
+  state.events.length = 0
+  driver.key = (name) => {
+    state.events.push(['key', name])
+    if (state.events.length === 2) state.foreground = 11
+  }
+  const target = state.foreground
+  await assert.rejects(control.perform({ name: 'key', key: 'down', times: 5 }, {}, undefined, () => {
+    if (state.foreground !== target) throw Error('目标窗口已切换')
+  }), /目标窗口已切换/)
+  assert.equal(state.events.length, 2)
+  state.events.length = 0
+  state.foreground = target
+  const stop = new AbortController()
+  driver.key = (name) => {
+    state.events.push(['key', name])
+    stop.abort(Error('停止'))
+  }
+  await assert.rejects(control.perform({ name: 'key', key: 'down', times: 5 }, {}, stop.signal), /停止/)
+  assert.equal(state.events.length, 1)
+})
+
 test('locked desktop blocks direct input even if the lock event has not arrived', async (t) => {
   let locked = false
   const { control, state } = harness(t, {

@@ -1,5 +1,6 @@
 // Deterministic commands for offline use. No eval, OS shell or arbitrary key codes.
-import { action } from './actions.mjs'
+import { action, MAX_KEY_TIMES } from './actions.mjs'
+import { bareShortcut, namedKey, opensWindow } from './keys.mjs'
 import { conditionalJapanese, endsWithdrawn, fromJapanese, japaneseSeparator, maskKanjiWords, splitJapanese, vetoJapanese, withdrawnJapanese } from './japanese.mjs'
 
 const point = /(-?\d+)\s*[,， ]\s*(-?\d+)/g
@@ -19,6 +20,9 @@ const shortcuts = [
   [/^(?:underline|subrayado|下划线|sublinha(?:do|r))$/i, 'primary+u'],
   [/^(?:select all|seleccionar todo|seleccion[aá] todo|全选|সব (?:নির্বাচন|সিলেক্ট) করুন|(?:सब|सभी) (?:चुनें|सेलेक्ट करें)|selecion(?:ar|e|a) tudo)$/i, 'primary+a'],
   [/^(?:undo|deshacer|deshac[eé]|撤销|আন্ডু|পূর্বাবস্থায় ফেরান|अनडू|अंडू|पूर्ववत करें|desfazer|desfa[cç]a|desfaz)$/i, 'primary+z'],
+  [/^(?:copy|复制|copiar?)$/i, 'primary+c'],
+  [/^(?:paste|粘贴|pegar?|colar?)$/i, 'primary+v'],
+  [/^(?:cut|剪切|cortar?|recortar?)$/i, 'primary+x'],
   [/^(?:redo|rehacer|rehac[eé]|重做|রিডু|रीडू|refazer|refa[cç]a|refaz)$/i, 'primary+shift+z'],
   [
     /^(?:find(?: on (?:this |the )?page)?|search (?:this |the )?page|buscar(?: en (?:esta |la )?p[aá]gina)?|busc[aá](?: en (?:esta |la )?p[aá]gina)?|查找|(?:在)?(?:本页|网页|页面)内?查找|(?:পৃষ্ঠায়|পেজে) খুঁজুন|(?:पेज|पृष्ठ) में खोजें|(?:localizar?|localize|procurar?|procure|buscar?|busque|pesquisar?|pesquise)(?: n(?:a|esta) p[aá]gina)?)$/i,
@@ -29,6 +33,24 @@ const shortcuts = [
   [/^(?:page up|re p[aá]g|p[aá]gina arriba|上一页|向上翻页|আগের পাতা|পূর্ববর্তী পাতা|পেজ আপ|पिछला (?:पेज|पृष्ठ)|पेज अप|p[aá]gina (?:(?:para|pra) cima|acima))$/i, 'pageup'],
   [/^(?:page down|av p[aá]g|p[aá]gina abajo|下一页|向下翻页|পরের পাতা|পরবর্তী পাতা|পেজ ডাউন|अगला (?:पेज|पृष्ठ)|पेज डाउन|p[aá]gina (?:(?:para|pra) baixo|abaixo))$/i, 'pagedown'],
 ]
+const pressed =
+  /^(?:(?:press|hit|key)\s+(?:the\s+)?(.+?)(?:\s+(?:(\d{1,2})\s*(?:times|x)|(once|twice)))?|(?:按下|按)\s*(?:(\d{1,2})\s*[次下]\s*)?(.+?)(?:\s*(\d{1,2})\s*[次下])?)$/iu
+
+// "Press Ctrl+V", "バックスペースを3回押して", "按下 回车" or just "Alt+Tab". `sure` is false
+// when the name may also be a button on the screen, which only the model can see.
+export function pressCommand(text, voice) {
+  const s = stripPolite((fromJapanese(text) ?? text).normalize('NFC').trim().replace(/(?<=.)[。.!！]+$/u, ''), voice)
+  const bare = bareShortcut(text) ?? bareShortcut(s)
+  if (bare) return { key: bare, sure: true }
+  const m = pressed.exec(s)
+  const named = m && namedKey(m[1] ?? m[5])
+  if (!named) return null
+  const times = Number(m[2] ?? m[4] ?? m[6] ?? (/twice/i.test(m[3] ?? '') ? 2 : 1))
+  // Each press of Alt+Tab depends on the window the last one opened.
+  if (times < 1 || times > MAX_KEY_TIMES || (times > 1 && named.key !== 'enter' && opensWindow(named.key))) return null
+  return { key: named.key, sure: named.sure, ...(times > 1 ? { times } : {}) }
+}
+
 // Only strip known request forms. Match the entire remaining command so
 // trailing conditions, changes of mind and multi-step requests cannot match.
 export function shortcut(text) {
@@ -250,6 +272,8 @@ function annotationColor(text) {
   return 'blue'
 }
 
+const keyAction = ({ key, times }) => ({ name: 'key', key, ...(times ? { times } : {}) })
+
 function single(text, anchors, voice) {
   if (withdrawnJapanese(text) || conditionalJapanese(text)) throw Error('指令包含撤回或条件，请明确要执行的操作')
   text = fromJapanese(text) ?? text
@@ -287,15 +311,9 @@ function single(text, anchors, voice) {
   if (/^clear$/i.test(s)) return [{ name: 'clear' }]
   if (/^(输入|type )/i.test(s))
     return [{ name: 'type', text: unquote(text.trim().replace(/^(输入|type )\s*/i, '')) }]
-  if (/^(按下|按|key |press )/i.test(s)) {
-    const key = s
-      .replace(/^(按下|按|key |press )\s*/i, '')
-      .toLowerCase()
-      .replace(/^(control|ctrl|command|cmd) ([a-z])$/, 'primary+$2')
-      .replace(/^page (up|down)$/, 'page$1')
-      .replace(/^(cmd|ctrl|command)\+/, 'primary+')
-    return [{ name: 'key', key: { 回车: 'enter', 空格: 'space', 退格: 'backspace' }[key] || key }]
-  }
+  const press = pressCommand(s, voice)
+  if (press) return [keyAction(press)]
+  if (/^(按下|按|key |press )/i.test(s)) throw Error('不支持这个按键组合')
   const wait = /^(?:等待|wait)(?:\s*(\d+)(?:\s*(?:ms|毫秒))?)?$/i.exec(s)
   if (wait) return [{ name: 'wait', ms: Number(wait[1] ?? 600) }]
   if (/^(滚动|[往向][上下]滚|scroll)/i.test(s)) throw Error('请指定向上或向下滚动')

@@ -1,6 +1,7 @@
 // Pure browser-compatible ESM for parameterized saved workflows, strict
 // redaction/schema validation, trigger parsing, and semantic control matching.
-import { action, keys, pointInRawRect, rectIntersectsRawRect } from './actions.mjs'
+import { action, MAX_KEY_TIMES, pointInRawRect, rectIntersectsRawRect } from './actions.mjs'
+import { isReservedKey, normalizeKey } from './keys.mjs'
 import { withdrawn } from './local.mjs'
 import { fromJapaneseWorkflow } from './japanese.mjs'
 import { isLegacySensitiveLabel, isSensitiveLabel, isSensitiveRole, looksLikeSecretText } from './safety-floor.mjs'
@@ -329,10 +330,9 @@ function validateStep(raw, index, onSensitive) {
       break
     }
     case 'key': {
-      if (typeof raw.key !== 'string' || !keys.has(raw.key)) {
-        throw Error(`第 ${index + 1} 步按键组合不受支持`)
-      }
-      step.key = raw.key
+      step.key = normalizeKey(raw.key)
+      if (!step.key || isReservedKey(step.key)) throw Error(`第 ${index + 1} 步按键组合不受支持`)
+      if (Number.isInteger(raw.times) && raw.times > 1) step.times = Math.min(MAX_KEY_TIMES, raw.times)
       break
     }
     case 'scroll': {
@@ -651,8 +651,10 @@ export function extractWorkflowDraft(taskRecord, { name, description = '', keepS
         required: true,
       })
     } else if (item.name === 'key') {
-      if (typeof item.key !== 'string' || !keys.has(item.key)) continue
-      step.key = item.key
+      const key = normalizeKey(item.key)
+      if (!key || isReservedKey(key)) continue
+      step.key = key
+      if (item.times > 1) step.times = item.times
     } else if (item.name === 'scroll') {
       if (!item.dx && !item.dy) continue
       if (item.dy != null) step.dy = Math.round(item.dy)
@@ -747,7 +749,7 @@ export function suggestWorkflow(patterns, record) {
       if (!step.target && !step.canvasTarget) return false
       target = true
     } else if (!['type','key','scroll','wait'].includes(step.name)) return false
-    shape.push([step.name, step.canvasTarget, step.target, step.role, step.context, step.key, step.dx, step.dy])
+    shape.push([step.name, step.canvasTarget, step.target, step.role, step.context, step.key, step.times, step.dx, step.dy])
   }
   if (!target) return false
   const key = JSON.stringify([draft.scope, draft.appHint, shape])
@@ -1114,6 +1116,7 @@ export function buildNonPointerWorkflowAction(step, scrollPoint = null) {
     name: step.name,
     ...(step.text !== undefined ? { text: step.text } : {}),
     ...(step.key !== undefined ? { key: step.key } : {}),
+    ...(step.times !== undefined ? { times: step.times } : {}),
     ...(step.dy !== undefined ? { dy: step.dy } : {}),
     ...(step.dx !== undefined ? { dx: step.dx } : {}),
     ...(step.name === 'scroll' && scrollPoint ? { x: scrollPoint.x, y: scrollPoint.y } : {}),

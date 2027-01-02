@@ -15,6 +15,7 @@ import {
   isSensitiveLabel,
   isSubmitKey,
 } from './safety-floor.mjs'
+import { movesFocus } from './keys.mjs'
 import { containsSecretOrSensitive } from './workflows.mjs'
 
 export const SAME_SPOT_RADIUS = 8
@@ -46,21 +47,8 @@ const savedStatus = /\bsaved\b|\breceipt (?:#|[A-Z]+-)?\d+\b|已保存|保存成
 const unsavedStatus = /\b(?:not|never)\s+saved\b|未保存|保存失败|保存(?:されていません|に失敗|できません)/i
 const boundaryLabel =
   /\b(?:submit|send|save|delete|remove|open|close|next|prev(?:ious)?|back|menu|dropdown|modal|dialog|tab|login|sign\s*in|checkout|pay|confirm|apply|ok)\b|送信|削除|開く|閉じる|次へ|前へ|戻る|メニュー|ダイアログ|タブ|ログイン|支払|購入|注文|確認|確定|適用|承認|公開|提交|发送|保存|删除|移除|打开|关闭|下一页|上一页|返回|菜单|下拉|弹窗|对话框|标签|登录|支付|确认|应用/i
-const batchDisallowedKeys = new Set([
-  'enter',
-  'escape',
-  'tab',
-  'shift+tab',
-  'primary+s',
-  'primary+l',
-  'primary+t',
-  'primary+shift+t',
-  'primary+n',
-  'primary+tab',
-  'primary+shift+tab',
-  'primary+f',
-  'primary+k',
-])
+// The next action of a batch was planned for the field and window before the key.
+const endsBatch = (key) => movesFocus(key) || key === 'primary+s'
 
 const isInput = (a) => Boolean(a && !visibleOnly.has(a.name) && a.name !== 'move' && !a.readOnly)
 
@@ -927,7 +915,7 @@ function isLowRiskBatchAction(a, approvedCheck) {
   if (a[actionRisk] && a[actionRisk] !== 'low') return false
   const riskCtx = { observedLabel: a[observedLabel], ocrTarget: a[ocrTarget], risk: a[actionRisk] }
   if (isSaveAction(a) || isSendAction(a, riskCtx)) return false
-  if (a.name === 'key' && (isDangerousKey(a.key) || isSubmitKey(a.key) || batchDisallowedKeys.has(a.key))) return false
+  if (a.name === 'key' && (isDangerousKey(a.key) || isSubmitKey(a.key) || endsBatch(a.key))) return false
   if (a.name === 'type' && (hasMultilineText(a.text) || containsSecretOrSensitive(a.text))) return false
   const label = actionLabel(a)
   if (label && (isSensitiveLabel(label) || boundaryLabel.test(label))) return false

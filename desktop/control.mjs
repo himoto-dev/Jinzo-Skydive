@@ -748,8 +748,14 @@ export class Control {
       }
       checkInput()
       if (a.name === 'key') {
-        const res = this.driver.key(a.key)
-        if (res && typeof res.then === 'function') await res
+        for (let count = 1; count <= (a.times ?? 1); count++) {
+          if (count > 1) {
+            await delay(35, signal)
+            checkInput()
+          }
+          const res = this.driver.key(a.key)
+          if (res && typeof res.then === 'function') await res
+        }
       } else await this.driver.type(a.text, signal, checkInput, reportInputProgress, verifyAx?.insertVerified)
       return
     }

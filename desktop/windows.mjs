@@ -5,7 +5,8 @@
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { createRequire } from 'node:module'
-import { delay, keys } from '../src/actions.mjs'
+import { delay } from '../src/actions.mjs'
+import { isKey, isReservedKey, symbolKeys } from '../src/keys.mjs'
 import { projectWindowBounds } from '../src/viewport.mjs'
 
 const GUI_THREAD_INFO_SIZE = 72 // Win64 GUITHREADINFO
@@ -178,6 +179,8 @@ function user32() {
   const image = kernel.func('int QueryFullProcessImageNameW(void *, uint32_t, void *, _Inout_ uint32_t *)')
   const close = kernel.func('int CloseHandle(void *)')
   const lastInput = lib.func('int GetLastInputInfo(void *)')
+  const mapKey = lib.func('uint32_t MapVirtualKeyW(uint32_t, uint32_t)')
+  const keyForChar = lib.func('int16_t VkKeyScanW(uint16_t)')
   const state = lib.func('int16_t GetAsyncKeyState(int)')
   const topWindow = lib.func('uintptr_t GetTopWindow(uintptr_t)')
   const nextWindow = lib.func('uintptr_t GetWindow(uintptr_t, uint32_t)')
@@ -260,6 +263,8 @@ function user32() {
     },
     metric: lib.func('int GetSystemMetrics(int)'),
     send: lib.func('uint32_t SendInput(uint32_t, const void *, int)'),
+    scanOf: (code) => mapKey(code, 0), // MAPVK_VK_TO_VSC
+    charKey: (char) => keyForChar(char.charCodeAt(0)),
     processName(pid) {
       const handle = open(0x1000, 0, pid) // PROCESS_QUERY_LIMITED_INFORMATION
       if (!handle) return
@@ -304,8 +309,30 @@ const vk = {
   up: 0x26,
   right: 0x27,
   down: 0x28,
+  insert: 0x2d,
   delete: 0x2e,
+  printscreen: 0x2c,
+  win: 0x5b,
+  menu: 0x5d,
+  alt: 0x12,
+  plus: 0xbb,
+  volumemute: 0xad,
+  volumedown: 0xae,
+  volumeup: 0xaf,
+  nexttrack: 0xb0,
+  previoustrack: 0xb1,
+  playpause: 0xb3,
+  hankaku: 0x19,
+  henkan: 0x1c,
+  muhenkan: 0x1d,
+  kana: 0xf2,
+  eisu: 0xf0,
 }
+for (let i = 1; i <= 24; i++) vk['f' + i] = 0x6f + i
+// Places on the keyboard that MapVirtualKeyW does not know, or gives for another key.
+const places = { [vk.printscreen]: 0x37, [vk.hankaku]: 0x29, [vk.henkan]: 0x79, [vk.muhenkan]: 0x7b, [vk.kana]: 0x70, [vk.eisu]: 0x3a }
+const isExtended = (code) => (code >= 0x21 && code <= 0x2e) || (code >= 0x5b && code <= 0x5d) || (code >= 0xad && code <= 0xb3)
+const symbols = new Set(symbolKeys)
 const modifiers = [vk.shift, vk.primary, 0x12, 0x5b, 0x5c]
 const KEY_UP = 2,
   UNICODE = 4,
@@ -342,6 +369,20 @@ function mouse(flags, delta = 0, dx = 0, dy = 0) {
   packet.writeInt32LE(delta, 16)
   packet.writeUInt32LE(flags, 20)
   return packet
+}
+
+function keyCodes(api, name) {
+  if (!isKey(name) || isReservedKey(name)) throw Error('不支持这个按键组合')
+  const parts = name.split('+')
+  const base = parts.pop()
+  const codes = parts.map((part) => vk[part])
+  if (base === 'plus' && !codes.length) return [0x6b] // The number pad types "+" on every keyboard.
+  if (!symbols.has(base)) return [...codes, vk[base] ?? base.toUpperCase().charCodeAt(0)]
+  const found = api.charKey(base)
+  // The high byte says which modifiers type this character. AltGr would be read as Ctrl+Alt.
+  if (found === -1 || found >> 8 > 1) throw Error('当前键盘布局不支持此快捷键')
+  if (found >> 8 && !codes.includes(vk.shift)) codes.push(vk.shift)
+  return [...codes, found & 0xff]
 }
 
 export function openWindows({ screen }, display, api = user32(), now = () => performance.now()) {
@@ -623,11 +664,12 @@ export function openWindows({ screen }, display, api = user32(), now = () => per
       if (packets.length) send(packets, 'mouse')
     },
     key(name) {
-      if (!keys.has(name)) throw Error('不支持这个按键组合')
-      const codes = name.split('+').map((part) => vk[part] ?? part.toUpperCase().charCodeAt(0))
-      const event = (code, flags) => keyboard(code, flags | (code >= 0x21 && code <= 0x2e ? EXTENDED_KEY : 0))
+      const codes = keyCodes(api, name)
+      // Editors such as VS Code read the place of the key, not only its code.
+      const event = (code, flags) =>
+        keyboard(code, flags | (isExtended(code) ? EXTENDED_KEY : 0), places[code] ?? (api.scanOf?.(code) ?? 0))
       const press = codes.map((code) => event(code, 0))
-      const release = codes.reverse().map((code) => event(code, KEY_UP))
+      const release = codes.toReversed().map((code) => event(code, KEY_UP))
       guardFocus(foreground(), api.focus())
       send([...press, ...release], 'shortcut')
     },

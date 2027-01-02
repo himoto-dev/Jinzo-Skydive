@@ -41,7 +41,7 @@ test('label grammar supports full offline sequences and preserves quoted text', 
   assert.equal(planLocal('圈出“Save note”')[0].label, 'Save note')
   assert.throws(() => parseResult('{"actions":[{"name":"locate","gesture":"click","label":"abc"}]}'))
 })
-test('spoken commands tolerate sentence punctuation without changing dictated text or allowing new keys', () => {
+test('spoken commands tolerate sentence punctuation without changing dictated text or guessing a key', () => {
   const spoken = (s) => planLocal(s, undefined, { voice: true })[0]
   assert.equal(spoken('Press Enter.').key, 'enter')
   assert.deepEqual(
@@ -60,7 +60,8 @@ test('spoken commands tolerate sentence punctuation without changing dictated te
   assert.equal(spoken('Click "File.".').label, 'File.')
   assert.equal(planLocal('Click File.')[0].label, 'File.')
   assert.equal(spoken('Type Hello.').text, 'Hello.')
-  assert.throws(() => spoken('Press control Q.'))
+  assert.equal(spoken('Press control Q.').key, 'primary+q')
+  assert.throws(() => spoken('Press control queue.'))
   assert.throws(() => spoken('Press enter if ready.'))
 })
 test('only unique exact labels resolve and OCR always requests click approval', () => {

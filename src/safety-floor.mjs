@@ -2,6 +2,8 @@
 // smart and turbo cannot waive. Only full access, picked by hand, never asks.
 // Pure browser-compatible ESM so desktop main, Session, and UI share one contract.
 
+import { normalizeKey } from './keys.mjs'
+
 export const ASK_POLICIES = Object.freeze(['always', 'smart', 'turbo', 'full'])
 const ASK_POLICY_SET = new Set(ASK_POLICIES)
 
@@ -141,10 +143,28 @@ export const DANGEROUS_KEYS = new Set([
   'primary+delete',
   'shift+delete',
   'primary+shift+delete',
+  // The same effects under another shortcut.
+  'primary+shift+w',
+  'primary+shift+q',
+  'primary+f4',
+  'primary+shift+v',
+  'primary+alt+v',
+  'shift+insert',
+  'f5',
+  'primary+f5',
+  'primary+shift+enter',
+  'alt+enter',
+  'primary+d',
+  'primary+shift+k',
+  // These open a place to run commands.
+  'win+r',
+  'win+x',
+  'primary+alt+t',
+  'primary+`',
 ])
 
 export function isDangerousKey(key) {
-  return typeof key === 'string' && DANGEROUS_KEYS.has(key.toLowerCase())
+  return typeof key === 'string' && DANGEROUS_KEYS.has(normalizeKey(key) ?? key.toLowerCase())
 }
 
 function foldLatin(text) {

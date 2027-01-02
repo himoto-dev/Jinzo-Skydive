@@ -1,41 +1,7 @@
+import { isReservedKey, normalizeKey, opensWindow } from './keys.mjs'
 import { assessSafetyFloor, hasMultilineText, isDangerousKey } from './safety-floor.mjs'
 
 // The planner speaks in thousandths of the visible viewport, including both edges.
-export const keys = new Set([
-  'enter',
-  'tab',
-  'space',
-  'escape',
-  'backspace',
-  'delete',
-  'left',
-  'right',
-  'up',
-  'down',
-  'home',
-  'end',
-  'pageup',
-  'pagedown',
-  'shift+enter',
-  'shift+tab',
-  'primary+a',
-  'primary+c',
-  'primary+x',
-  'primary+z',
-  'primary+shift+z',
-  'primary+f',
-  'primary+b',
-  'primary+i',
-  'primary+u',
-  'primary+s',
-  'primary+k',
-  'primary+l',
-  'primary+t',
-  'primary+shift+t',
-  'primary+n',
-  'primary+tab',
-  'primary+shift+tab',
-])
 
 // Only local code can bind an OCR, advisory observed label, or AX observation to an action.
 export const ocrTarget = Symbol('OCR target')
@@ -54,6 +20,7 @@ const axRefs = new WeakMap()
 const axContexts = new WeakSet()
 
 // Questions to Skydive itself and changes of its own settings. Nothing is sent to another app.
+export const MAX_KEY_TIMES = 50
 export const appActions = new Set(['lookup', 'setting'])
 export const lookupTopics = new Set(['settings', 'computer', 'processes', 'network'])
 
@@ -494,8 +461,15 @@ export function action(input) {
       a.text = string(input.text, 500)
       break
     case 'key':
-      if (!keys.has(input.key)) throw Error('不支持这个按键组合')
-      a.key = input.key
+      a.key = normalizeKey(input.key)
+      if (!a.key) throw Error('不支持这个按键组合')
+      if (isReservedKey(a.key)) throw Error('该快捷键由系统保留，无法代为按下')
+      if (input.times != null) {
+        if (!Number.isInteger(input.times) || input.times < 1 || input.times > MAX_KEY_TIMES) throw Error('按键次数必须是 1 到 50')
+        // The second press would go to whichever window the first one opened.
+        if (input.times > 1 && a.key !== 'enter' && opensWindow(a.key)) throw Error('切换窗口的快捷键每次只能按一下')
+        if (input.times > 1) a.times = input.times
+      }
       break
     case 'wait':
       a.ms = number(input.ms ?? 450, 50, 3000)
@@ -539,6 +513,7 @@ export function action(input) {
       recipient: string(recipient, 160, { nonblank: true }),
       text: string(text, 2500, { multiline: true, nonblank: true }),
     }
+    delete a.times // One message, sent once.
   }
   if (input[ocrTarget]) a[ocrTarget] = input[ocrTarget]
   if (input[observedLabel]) a[observedLabel] = input[observedLabel]
@@ -675,7 +650,7 @@ export function describe(a) {
     wait: '等待',
   }
   if (a.name === 'type') return '输入 “' + a.text + '”'
-  if (a.name === 'key') return '按下 ' + a.key
+  if (a.name === 'key') return '按下 ' + a.key + (a.times > 1 ? ' ×' + a.times : '')
   if (a.name === 'scroll') {
     if (a.dx && !a.dy) return a.dx > 0 ? '向右滚动' : '向左滚动'
     if (a.dx && a.dy) return (a.dy > 0 ? '向下' : '向上') + (a.dx > 0 ? '向右' : '向左') + '滚动'
