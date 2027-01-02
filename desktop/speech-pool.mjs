@@ -86,6 +86,10 @@ export class SpeechPool {
       }
       const run = this.run
       if (!run || data.generation !== run.generation) return
+      if (data.level !== undefined && run.follow) {
+        run.follow = data.level
+        run.onFollow?.(data.level)
+      }
       if (data.drained) {
         this.pendingDrain?.finish(true)
         this.stop()
@@ -98,8 +102,10 @@ export class SpeechPool {
         const ready = run.onReady
         run.onReady = null
         ready?.()
+      } else if (data.speech) {
+        run.onSpeech?.(data.onsetId)
       } else if (data.unrecognized) {
-        run.onUnrecognized?.(data.onsetId)
+        run.onUnrecognized?.(data.onsetId, { silent: data.silent === true, other: data.other === true })
       } else {
         if (data.final) {
           if (run.suppressNoise && isNoiseTranscript(data.text, run.language)) {
@@ -193,10 +199,13 @@ export class SpeechPool {
     language = '',
     onText,
     onUnrecognized,
+    onSpeech,
+    onFollow,
     onReady,
     onError,
     onSuppressed,
     onZeroStream,
+    follow,
     suppressNoise = true,
     suppressDuplicateFinals = true,
     lookahead = false,
@@ -211,10 +220,14 @@ export class SpeechPool {
       generation,
       onText,
       onUnrecognized,
+      onSpeech,
+      onFollow,
       onReady,
       onError,
       onSuppressed,
       onZeroStream,
+      // true until someone has spoken, then how loud that person is.
+      follow,
       suppressNoise,
       suppressDuplicateFinals,
       lookahead,
@@ -239,6 +252,7 @@ export class SpeechPool {
         generation,
         lookahead: Boolean(getSpeechPack(pack).streaming) && speed === 'fast' && lookahead,
         language,
+        ...(follow !== undefined && { follow }),
       })
     } catch (error) {
       this.fail(this.worker, error)

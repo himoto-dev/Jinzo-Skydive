@@ -225,6 +225,27 @@ test('openMic uses default audio constraints when no specific deviceId is chosen
   }
 })
 
+test('openMic can leave distant voices as quiet as they are', async () => {
+  const calls = []
+  const env = installBrowserEnv(async (constraints) => {
+    calls.push(constraints)
+    return createFakeStream()
+  })
+  try {
+    for (const deviceId of ['', 'usb-yeti-42']) {
+      await openMic(16000, { deviceId, autoGain: false })
+      assert.equal(calls.at(-1).audio.autoGainControl, false)
+      assert.equal(calls.at(-1).audio.noiseSuppression, true)
+      endMic()
+    }
+    await openMic(16000, { autoGain: true })
+    assert.equal(calls.at(-1).audio.autoGainControl, true)
+    endMic()
+  } finally {
+    env.restore()
+  }
+})
+
 test('openMic passes exact deviceId when a specific microphone is chosen', async () => {
   const calls = []
   const fallbacks = []

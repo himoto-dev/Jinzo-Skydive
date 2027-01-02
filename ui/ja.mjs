@@ -388,6 +388,7 @@ export const ja = {
   "Could not confirm the target window. Input cancelled.": "対象のウィンドウを確認できないため、入力を取り消しました。",
   "The request is incomplete. Please say the full command.": "依頼が途中で切れています。命令を最後まで言ってください。",
   "Say that again, or type the full command.": "もう一度言うか、命令全体を入力してください。",
+  "That voice sounded far away, so it was ignored. Say it again closer to the microphone.": "離れた声に聞こえたので、聞き流しました。マイクの近くでもう一度話してください。",
   "Clicked once. The result is unverified, so further actions were blocked.": "1回クリックしました。結果を確認できないため、次の操作を止めました。",
   "Focus the target window first.": "先に対象のウィンドウを選んでください。",
   "The control bar overlaps the target. Drag it away and retry.": "操作バーが対象に重なっています。動かしてからもう一度試してください。",

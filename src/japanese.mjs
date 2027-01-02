@@ -273,6 +273,8 @@ export const discardsRecording = (text) =>
 export const unfinishedJapanese = (text) => {
   if (!isJapanese(text)) return false
   const s = text.trim().replace(/[。.!！]$/u, '')
+  // 「次へ」は、それだけで完結した指示。
+  if (/^(?:次|つぎ|前|まえ|上|下|右|左|先)へ$/u.test(s)) return false
   return /(?:を|へ|が|(?<!な|どこ)に|それから|次に|そのあと|その後|えっと|えーと|じゃなくて|ではなくて?)$/u.test(s)
 }
 
@@ -299,6 +301,8 @@ export const switchJapanese =
 // 区切りがないときは、つなぎの言葉も残す。「合わせて5000円以内」から「合わせて」を削ると意味が変わる。
 const ALSO = '(?:それと|あわせて|合わせて|さらに|ついでに|加えて|追加で|もう(?:1|１|一)つ|あと(?!で|から|[\\d０-９一二三四五六七八九十何数半]|どの|少し|ちょっと))'
 export const appendJapanese = new RegExp(`^(?:${ALSO}[、,:：\\s]\\s*([\\s\\S]+)|(${ALSO}[\\s\\S]+))$`, 'u')
+// 作業中の相づち。依頼ではないので、作業は止めない。
+export const asideJapanese = /^(?:はい(?:はい)?|うん(?:うん)?|ええ|了解(?:です)?|分かった|わかった|なるほど|そうです(?:ね)?|そうだね|オッケー|いいね)[。.!！、…]*$/u
 export const acknowledgeJapanese = /^(?:はい|うん|ええ|了解(?:です)?|分かった|わかった|オッケー|えっと|えーと|うーん|いいえ|いや)[。.!！…]*$/u
 export const reportedJapanese = /^(?:画面|ボタン|メッセージ|ページ|ダイアログ|ウィンドウ|モデル)(?:には?|は|が)[\s\S]*(?:と|って)(?:表示|書いて|書かれて|出て|言って|答え)[\s\S]*$/u
 

@@ -43,9 +43,12 @@ function normalizeDeviceId(deviceId) {
   return !trimmed || trimmed === 'default' ? '' : trimmed
 }
 
-function audioConstraints(deviceId) {
+// Automatic gain turns distant voices up until they are as loud as the person at the
+// microphone. Recognizers that take whole sentences understand quiet speech without it.
+function audioConstraints(deviceId, autoGain = true) {
   const id = normalizeDeviceId(deviceId)
-  return id ? { ...BASE_AUDIO_CONSTRAINTS, deviceId: { exact: id } } : { ...BASE_AUDIO_CONSTRAINTS }
+  const constraints = { ...BASE_AUDIO_CONSTRAINTS, autoGainControl: autoGain }
+  return id ? { ...constraints, deviceId: { exact: id } } : constraints
 }
 
 function isUnavailableDeviceError(error) {
@@ -180,13 +183,13 @@ function pickLiveAudioTrack(stream) {
   return tracks.find((t) => t && t.readyState !== 'ended') ?? null
 }
 
-async function acquireAudioStream(id, run) {
+async function acquireAudioStream(id, run, autoGain) {
   let stream
   let track
   let fallbackError = null
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: audioConstraints(id),
+      audio: audioConstraints(id, autoGain),
       video: false,
     })
     track = pickLiveAudioTrack(stream)
@@ -200,7 +203,7 @@ async function acquireAudioStream(id, run) {
     if (!canFallback) throw error
     fallbackError = error
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: audioConstraints(''),
+      audio: audioConstraints('', autoGain),
       video: false,
     })
     track = pickLiveAudioTrack(stream)
@@ -395,7 +398,7 @@ async function runReconnect(rate, options, run, requestedId, cfg) {
       if (run !== deviceRun) return false
       const preferredAvailable = requestedId && devices.some((d) => d.deviceId === requestedId)
       const targetId = preferredAvailable ? requestedId : cfg.fallbackToDefault ? '' : requestedId
-      const acquired = await acquireAudioStream(targetId, run)
+      const acquired = await acquireAudioStream(targetId, run, options?.autoGain)
       if (!acquired || run !== deviceRun) return false
       const attached = await attachStream(rate, options, run, targetId, acquired)
       if (!attached) return false
@@ -422,7 +425,7 @@ export async function openMic(rate, options = {}) {
   clearDeviceWatcher()
   detachActiveMedia()
   const id = normalizeDeviceId(options?.deviceId)
-  const acquired = await acquireAudioStream(id, run)
+  const acquired = await acquireAudioStream(id, run, options?.autoGain)
   if (!acquired || run !== deviceRun) return
   if (typeof options?.onDeviceChange === 'function') {
     stopDeviceWatch = watchMicrophones((devices) => {

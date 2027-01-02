@@ -94,6 +94,8 @@ export class SpeechTurns {
     isEcho,
     followUpOwner,
     expireSpeech,
+    deciding,
+    aside,
   } = {}) {
     Object.assign(this, {
       preview: preview ?? NOOP_PREVIEW,
@@ -109,6 +111,8 @@ export class SpeechTurns {
       isEcho,
       followUpOwner,
       expireSpeech,
+      deciding,
+      aside,
     })
   }
 
@@ -127,12 +131,40 @@ export class SpeechTurns {
     if (this.current && !this.current.committed) return false
     const release = this.holdInput?.()
     if (streaming && !release) return false
-    const guard = (this.acoustic = { release, active, onsetId, firstId: onsetId, echo, ...Promise.withResolvers() })
+    const guard = (this.acoustic = {
+      release, active, onsetId, firstId: onsetId, echo, deciding: this.deciding?.() ?? true, ...Promise.withResolvers(),
+    })
     guard.timeout = setTimeout(() => {
       if (this.acoustic === guard) this.expire()
     }, streaming ? holdWatchdogMs : offlineWatchdogMs)
     guard.timeout.unref?.()
     return true
+  }
+
+  // The sound turned out to be speech, so the input being sent right now stops as well.
+  confirm(onsetId) {
+    if (this.acoustic?.onsetId === onsetId) this.acoustic.release?.confirm?.()
+  }
+
+  // The sound was nothing for Skydive: a door, a cough, somebody else. What waited for it
+  // goes on. Something said just before it is complete now.
+  quiet(onsetId) {
+    const guard = this.acoustic
+    if (!guard || guard.onsetId !== onsetId) return
+    const { last } = guard
+    if (last) {
+      guard.prefix = last.prefix
+      guard.last = undefined
+      return this.local(last.text, true, { offline: true, onsetId, mode: last.mode })
+    }
+    this.takeGuard()
+    guard.release?.()
+    const pending = this.followUp
+    if (!pending?.deadline) return
+    clearTimeout(pending.deadline)
+    pending.deadline = undefined
+    pending.gap = setTimeout(() => this.clearFollowUp(), 1200)
+    pending.gap.unref?.()
   }
 
   takeGuard() {
@@ -177,16 +209,23 @@ export class SpeechTurns {
     if (offline && guard && !guard.active()) return this.expire()
     if (offline && guard?.firstId != null && !(onsetId >= guard.firstId)) return
     let echo = guard?.echo?.(text) || this.isEcho?.(text, final)
+    if (offline && !guard?.prefix) {
+      // Words nobody could make out may have been a veto while a decision is open.
+      const unclear = !text && guard?.deciding !== true && this.deciding?.() === false
+      if (unclear || (text && !echo && this.aside?.(text))) return this.quiet(onsetId)
+    }
     if (offline && (!text || echo === 'uncertain')) {
       if (!guard?.release) this.takeover?.()
       return this.expire()
     }
+    if (offline && !echo) guard?.release?.confirm?.()
     if (offline && guard && guard.onsetId !== onsetId) {
       if (echo) {
         if (recordingIntent(text) === 'uncertain') this.expire()
         return
       }
       if (!guard.release && !guard.prefix && (/^(?:resume|继续)[。.!！]*$/i.test(text.trim()) || controlJapanese(text) === 'resume')) return
+      guard.last = { prefix: guard.prefix, text, mode }
       guard.prefix = joinUtteranceParts([guard.prefix, text])
       return
     }
@@ -220,6 +259,7 @@ export class SpeechTurns {
       const queued = guard?.prefix && !repairing && !intent
       const repair = awaitingReplacement(text)
       if (guard && !queued && !intent && (repair || expectsLabel(text))) {
+        guard.last = { prefix: guard.prefix, text, mode }
         guard.prefix = text
         clearTimeout(guard.wait)
         guard.wait = setTimeout(() => {

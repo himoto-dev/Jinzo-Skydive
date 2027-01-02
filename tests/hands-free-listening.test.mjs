@@ -19,7 +19,7 @@ const between = (from, to) => {
   return main.slice(start, end)
 }
 const source = [
-  between('function resetBargeInOnset()', '\nfunction warmSpeech('),
+  between('function newOnset(', '\nfunction warmSpeech('),
   between('function stopMic(', '\nfunction dispose('),
   between('async function startMic(', '\nfunction permissionHandlers('),
   between("  ipcMain.on('pcm'", "\n  ipcMain.handle('control'"),
@@ -31,7 +31,7 @@ const source = [
 const voice = () => new Float32Array(160).fill(0.05)
 const quiet = () => new Float32Array(160)
 
-async function listening({ pack = 'haas' } = {}) {
+async function listening({ pack = 'haas', followUpRouter = null } = {}) {
   const sent = []
   const said = []
   const typed = []
@@ -64,7 +64,15 @@ async function listening({ pack = 'haas' } = {}) {
     },
     resume() {},
     stop() {},
-    holdVoiceInput() {},
+    holdVoiceInput() {
+      if (!this.controller) return
+      const hold = (this.voiceHold = {})
+      const release = () => {
+        if (this.voiceHold === hold) this.voiceHold = null
+      }
+      release.confirm = () => (hold.confirmed = true)
+      return release
+    },
   }
   let pcm
   const turns = new SpeechTurns({
@@ -77,8 +85,8 @@ async function listening({ pack = 'haas' } = {}) {
   const speech = new SpeechPool(Recognizer)
   const api = runInNewContext(source, {
     mic: false, testingMic: false, openedMicAt: -Infinity, onset: null, offlineOnsetId: undefined, bargeInOnset: null,
-    voiceRun: 0, lastUndo: null, arranging: null, control: null, trayController: null, globalPttController: null,
-    yieldController: { cancel() {} }, followUpRouter: null, workflowRunner: null, controlNumbers: {}, setup: null,
+    followedLevel: undefined, voiceRun: 0, lastUndo: null, arranging: null, control: null, trayController: null, globalPttController: null,
+    yieldController: { cancel: (reason) => sent.push(['yield', reason]) }, followUpRouter, workflowRunner: null, controlNumbers: {}, setup: null,
     win: {}, dialog: {}, systemPreferences: {}, macBundle: {}, process: { platform: 'win32' }, performance, Float32Array,
     createMacPermissionRequest: () => undefined, holdPointedControl() {}, fault: assert.fail, timing() {}, mark() {},
     grid: { clear() {} }, stableFinal: { reset() {} }, activeSpeechConfig: () => ({ ready: true, path: 'fixture', speed: 'normal', pack, language: 'ja' }),
@@ -104,6 +112,8 @@ async function listening({ pack = 'haas' } = {}) {
     hear: (packet, count) => {
       for (let i = 0; i < count; i++) pcm({}, packet())
     },
+    // Any other message of the recognizer, tagged the same way.
+    report: (message) => worker.emit('message', { generation: worker.generation, onsetId: worker.onsetId, ...message }),
     // What the recognizer makes of the audio it was given, tagged as that audio was.
     utterance: () => {
       const { generation, onsetId } = worker
@@ -228,5 +238,151 @@ test('changing the mode goes back to listening, leaving desktop control does not
     } finally {
       h.end()
     }
+  }
+})
+
+// A task is running and the microphone stays open in a room that is not silent.
+async function working(options) {
+  const h = await listening(options)
+  h.session.task = { runId: 1 }
+  h.session.controller = {}
+  h.session.state = { phase: 'running' }
+  return h
+}
+
+test('a door or a cough does not pause the task', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const h = await working()
+  try {
+    h.hear(voice, 10)
+    h.hear(quiet, 70)
+    assert.ok(h.session.voiceHold)
+    h.report({ unrecognized: true, silent: true })
+    assert.equal(h.session.voiceHold, null)
+    t.mock.timers.tick(60000)
+    assert.equal(h.session.taken, 0)
+  } finally {
+    h.end()
+  }
+})
+
+test('a murmur the recognizer throws away does not pause the task either', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const text of ['えー', 'あ。', 'ん？', 'うーん', 'えっと、', 'ああ', 'um']) {
+    const h = await working()
+    try {
+      h.hear(voice, 10)
+      h.hear(quiet, 70)
+      h.utterance()(text)
+      assert.equal(h.session.voiceHold, null, text)
+      t.mock.timers.tick(60000)
+      assert.equal(h.session.taken, 0, text)
+      assert.deepEqual(h.said, [], text)
+    } finally {
+      h.end()
+    }
+  }
+})
+
+test('a short answer is still a word', async () => {
+  const h = await listening()
+  try {
+    for (const text of ['はい', 'いいえ', 'うん', '次へ', '前へ。', '保存して']) {
+      h.hear(voice, 10)
+      h.hear(quiet, 70)
+      h.utterance()(text)
+    }
+    assert.deepEqual(h.said, ['はい', 'いいえ', 'うん', '次へ', '前へ。', '保存して'])
+  } finally {
+    h.end()
+  }
+})
+
+test('a faint tick never leaves the task waiting', async () => {
+  for (const pack of ['haas', 'zh-en']) {
+    const held = []
+    const h = await working({
+      pack,
+      followUpRouter: { freeze: (owner) => held.push(owner), thaw: (owner) => held.splice(held.indexOf(owner), 1) },
+    })
+    try {
+      h.hear(() => new Float32Array(160).fill(0.0006), 20)
+      h.hear(() => new Float32Array(160).fill(0.0135), 10)
+      assert.equal(held.length > 0, pack === 'zh-en')
+      h.hear(() => new Float32Array(160).fill(0.0006), 200)
+      assert.deepEqual(held, [], pack)
+      assert.equal(h.session.voiceHold, null)
+    } finally {
+      h.end()
+    }
+  }
+})
+
+test('the input being sent stops only when the sound is speech', async () => {
+  const h = await working()
+  const yields = () => h.sent.filter(([op]) => op === 'yield').length
+  try {
+    h.hear(voice, 10)
+    assert.equal(h.session.voiceHold.confirmed, undefined)
+    assert.equal(yields(), 0)
+    h.report({ speech: true })
+    assert.equal(h.session.voiceHold.confirmed, true)
+    assert.equal(yields(), 1)
+  } finally {
+    h.end()
+  }
+})
+
+test('once someone has spoken, a quieter conversation does not even hold the task', async () => {
+  const murmur = () => new Float32Array(160).fill(0.02)
+  const h = await working()
+  try {
+    h.hear(murmur, 10)
+    assert.ok(h.session.voiceHold)
+    h.report({ unrecognized: true, silent: true })
+    h.hear(quiet, 40)
+    h.report({ text: 'メモ帳を開いて', final: true, level: -24 })
+    h.session.controller = {}
+    h.hear(murmur, 200)
+    assert.equal(h.session.voiceHold, null)
+    h.hear(quiet, 40)
+    h.hear(voice, 10)
+    assert.ok(h.session.voiceHold)
+  } finally {
+    h.end()
+  }
+})
+
+test('a remark from further away is pointed out, not carried out', async () => {
+  const h = await working()
+  try {
+    h.hear(voice, 10)
+    h.hear(quiet, 70)
+    h.report({ unrecognized: true, silent: true, other: true, level: -24 })
+    assert.equal(h.session.voiceHold, null)
+    assert.equal(h.session.taken, 0)
+    assert.deepEqual(h.said, [])
+    const [op, hint] = h.sent.at(-1)
+    assert.equal(op, 'transcript')
+    assert.deepEqual({ ...hint }, { text: '声音听起来较远，已忽略。请靠近麦克风再说一遍', final: true, hint: true })
+  } finally {
+    h.end()
+  }
+})
+
+test('push-to-talk listens to whoever holds the key', async () => {
+  const h = await listening()
+  try {
+    const follows = []
+    const start = h.speech.start.bind(h.speech)
+    h.speech.start = (options) => {
+      follows.push(options.follow)
+      return start(options)
+    }
+    await h.startMic({ ptt: true, pttId: 1 })
+    await h.startMic()
+    assert.deepEqual(follows, [false, true])
+  } finally {
+    h.end()
   }
 })

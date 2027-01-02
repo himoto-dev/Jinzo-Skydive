@@ -16,6 +16,7 @@ import { maintainWindowsPanel, raiseWindowsPanel } from './windows.mjs'
 import { createWindowsInputVerifier } from './windows-input-verifier.mjs'
 import { delay, isAxClick, modelText } from '../src/actions.mjs'
 import { movesFocus, opensWindow } from '../src/keys.mjs'
+import { asideJapanese } from '../src/japanese.mjs'
 import { AudioCoordinator, SpeechTurns } from './duplex.mjs'
 import { createYieldController } from '../src/yield-policy.mjs'
 import { createFollowUpRouter } from './follow-up-router.mjs'
@@ -232,6 +233,8 @@ let openedMicAt = -Infinity
 let onset = null
 let offlineOnsetId
 let bargeInOnset = null
+// How loud the person being followed speaks, once someone has spoken.
+let followedLevel
 let callId = 0
 let voiceRun = 0
 
@@ -1117,8 +1120,14 @@ const host = {
   exit: exitControl,
 }
 
+function newOnset(timing) {
+  const next = new VoiceOnset(timing)
+  if (followedLevel !== undefined) next.follow(followedLevel)
+  return next
+}
+
 function resetBargeInOnset() {
-  if (bargeInOnset) bargeInOnset = new VoiceOnset()
+  if (bargeInOnset) bargeInOnset = newOnset()
 }
 
 function warmSpeech(speed = session.config.speed) {
@@ -1450,7 +1459,9 @@ function answerDiscardedQuestion(reason, text) {
 }
 
 const turns = new SpeechTurns({
-  holdInput: (owner) => session.holdVoiceInput(owner),
+  holdInput: (owner) => session.holdVoiceInput(owner, { sound: offlineOnsetId !== undefined }),
+  deciding: () => session.state.phase === 'review',
+  aside: (text) => ['thinking', 'running'].includes(session.state.phase) && asideJapanese.test(text.trim()),
   onBargeIn: () => resetBargeInOnset(),
   followUpOwner: (text, fragment) => (fragment || session.isFollowUp(text)) && session.task,
   expireSpeech() {
@@ -2220,10 +2231,11 @@ async function startMic(options = {}) {
     stop: (reason) => stopMic(reason),
   })
   const streamingPack = Boolean(getSpeechPack(active.pack).streaming)
-  bargeInOnset = new VoiceOnset()
+  followedLevel = undefined
+  bargeInOnset = newOnset()
   offlineOnsetId = streamingPack ? undefined : 0
   if (!isPtt && !streamingPack) {
-    onset = new VoiceOnset(timing)
+    onset = newOnset(timing)
   }
   speech.start({
     path: active.path,
@@ -2231,6 +2243,14 @@ async function startMic(options = {}) {
     pack: active.pack,
     language: active.language,
     lookahead: false,
+    // Whoever holds the key is the one to listen to.
+    follow: !isPtt,
+    onFollow(level) {
+      if (run !== voiceRun) return
+      followedLevel = level
+      onset?.follow(level)
+      bargeInOnset?.follow(level)
+    },
     onError() {
       if (run !== voiceRun) return
       const message = '语音模型启动失败，请检查模型文件'
@@ -2243,10 +2263,23 @@ async function startMic(options = {}) {
       if (run !== voiceRun || !mic) return
       voiceReadiness.markDecoderReady(run)
     },
-    onUnrecognized(onsetId) {
+    onSpeech(onsetId) {
+      if (run !== voiceRun || isPtt) return
+      yieldController.cancel('voice-input')
+      turns.confirm(onsetId)
+    },
+    onUnrecognized(onsetId, { silent = false, other = false } = {}) {
       if (run !== voiceRun) return
-      if (isPtt) ptt.unrecognized()
-      else turns.local('', true, { offline: true, onsetId })
+      if (isPtt) {
+        if (!silent) ptt.unrecognized()
+        return
+      }
+      if (!silent) return turns.local('', true, { offline: true, onsetId })
+      turns.quiet(onsetId)
+      if (other) send('transcript', { text: '声音听起来较远，已忽略。请靠近麦克风再说一遍', final: true, hint: true })
+    },
+    onSuppressed({ onsetId }) {
+      if (run === voiceRun && !isPtt) turns.quiet(onsetId)
     },
     onText(text, final, onsetId) {
       if (run !== voiceRun || (!mic && !ptt.isActive())) return
@@ -3111,12 +3144,15 @@ function register() {
     if (!valid(e) || !(chunk instanceof Float32Array) || chunk.length > 2400) return
     if (!mic || audio.inputOwner?.id !== 'local-mic') return
     const pcmFrame = voiceReadiness.observePcm(chunk, voiceRun)
-    if (pcmFrame?.speechActive && session.task) {
-      followUpRouter?.freeze?.('speech')
+    // Without onsets of their own, streaming packs hold the task here until it is quiet again.
+    if (!onset && !ptt.isActive()) {
+      if (pcmFrame?.speechActive && session.task) followUpRouter?.freeze?.('speech')
+      else if (pcmFrame?.trailingSilenceMs >= 1500) followUpRouter?.thaw?.('speech')
     }
     let onsetId
     const bargeOnset = bargeInOnset?.push(chunk)
-    if (bargeOnset) yieldController.cancel('voice-input')
+    // A recognizer that reports speech says so itself. Until then it may be a door.
+    if (bargeOnset && !onset) yieldController.cancel('voice-input')
     if (bargeOnset && !onset && !ptt.isActive() && (turns.followUp || turns.discardSegment)) turns.onset()
     if (onset?.push(chunk)) {
       const { task, controller } = session

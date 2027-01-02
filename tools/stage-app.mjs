@@ -78,6 +78,7 @@ const sources = {
     'ptt.mjs',
     'setup.mjs',
     'single-instance.mjs',
+    'speaker-focus.mjs',
     'speech-packs.mjs',
     'speech-pool.mjs',
     'speech-worker.mjs',

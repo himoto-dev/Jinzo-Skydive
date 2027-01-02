@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 export { modelManifest } from './speech-packs.mjs'
-import { voiceDraft } from './voice-intent.mjs'
+import { SpeakerFocus } from './speaker-focus.mjs'
+import { localControl, voiceDraft } from './voice-intent.mjs'
+import { isNoiseTranscript } from './voice-readiness.mjs'
 import {
   DEFAULT_SPEECH_PACK,
   HAAS_SPEECH_PACK,
@@ -99,6 +101,7 @@ class PcmRing {
     this.capacity = capacity
     this.total = 0
     this.lastEnd = 0
+    this.from = null
   }
 
   push(samples) {
@@ -130,6 +133,7 @@ class PcmRing {
 
   padSegment(segment) {
     const samples = segment?.samples
+    this.from = null
     if (!samples?.length) return samples
     const start = segment?.start
     if (typeof start !== 'number' || !Number.isFinite(start) || start < 0 || this.total === 0) {
@@ -140,6 +144,7 @@ class PcmRing {
     const pre = this.slice(preFrom, start)
     const post = this.slice(segEnd, segEnd + VAD_POST_ROLL_SAMPLES)
     this.lastEnd = Math.max(this.lastEnd, segEnd + (post?.length ?? 0))
+    this.from = start - (pre?.length ?? 0)
     if (!pre?.length && !post?.length) return samples
     const combined = new Float32Array((pre?.length ?? 0) + samples.length + (post?.length ?? 0))
     let offset = 0
@@ -157,6 +162,29 @@ class PcmRing {
     this.total = 0
     this.lastEnd = 0
   }
+}
+
+// One segment for the recognizer, without the other voices around it. The detector was
+// given silence in their place, and heard the first consonant as part of that silence.
+function takeSegment({ ring, focus }, segment) {
+  const samples = ring.padSegment(segment)
+  if (!samples?.length || focus?.level == null || ring.from == null) return samples
+  const heard = ring.slice(ring.from, ring.from + samples.length)
+  return focus.isolate(heard?.length === samples.length ? heard : samples, ring.from)
+}
+
+// Only the person being followed gives commands, but anyone may say stop.
+function report(speech, segment, text) {
+  const { focus } = speech
+  const from = segment.start
+  if (focus && Number.isFinite(from)) {
+    const to = from + segment.samples.length
+    if (focus.judge(from, to) === 'mine') {
+      if (text && !isNoiseTranscript(text, speech.language)) focus.follow(from, to)
+    } else if (!localControl(text)) return speech.onUnrecognized?.(true)
+  }
+  if (text) speech.onText(text, true)
+  else speech.onUnrecognized?.()
 }
 
 // The decoder can mark an endpoint on a repair word while the user is
@@ -295,8 +323,27 @@ function buildWhisperConfig(files, language) {
   }
 }
 
-export class WhisperSpeech {
+// What the recognizers that wait for the end of a sentence have in common.
+class SegmentedSpeech {
+  focus = null
+
+  // true: the next person who speaks. A level: that person, after the audio was cleared.
+  follow(who) {
+    this.focus = who === true || Number.isFinite(who) ? new SpeakerFocus(who === true ? null : who) : null
+  }
+
+  get followed() {
+    return this.focus?.level ?? undefined
+  }
+
+  get hearing() {
+    return this.vad.isDetected?.()
+  }
+}
+
+export class WhisperSpeech extends SegmentedSpeech {
   constructor(dir, onText, speed = 'normal', options = {}) {
+    super()
     const resolvedDir = dir || resolveVoiceDir({ pack: MULTILINGUAL_SPEECH_PACK })
     const files = options.files ?? (resolvedDir ? whisperModelFiles(resolvedDir, { vadPath: options.vadPath }) : undefined)
     if (!files) throw Error('缺少多语言离线语音包，请在设置中下载多语言语音包')
@@ -350,6 +397,7 @@ export class WhisperSpeech {
     this.vad.clear?.()
     this.vad.reset?.()
     this.ring.reset()
+    this.focus?.reset()
   }
 
   #decodeAvailable() {
@@ -357,7 +405,7 @@ export class WhisperSpeech {
       // Electron needs V8-owned samples, independent of the popped VAD segment.
       const segment = this.vad.front(false)
       this.vad.pop()
-      const samples = this.ring.padSegment(segment)
+      const samples = takeSegment(this, segment)
       // VAD found speech. An undecodable segment is not an empty press:
       // it could have corrected or withdrawn an earlier command.
       if (!samples?.length) {
@@ -380,8 +428,7 @@ export class WhisperSpeech {
         this.recognizer.decode(stream)
         const result = this.recognizer.getResult(stream)
         const text = cleanWhisperTranscript(result?.text)
-        if (text) this.onText(text, true)
-        else this.onUnrecognized?.()
+        report(this, segment, text)
       }
     }
   }
@@ -389,11 +436,12 @@ export class WhisperSpeech {
   push(samples) {
     if (!samples?.length) return
     this.ring.push(samples)
-    if (samples.length <= 4096) {
-      this.vad.acceptWaveform(samples)
+    const heard = this.focus?.hear(samples) ?? samples
+    if (heard.length <= 4096) {
+      this.vad.acceptWaveform(heard)
     } else {
-      for (let offset = 0; offset < samples.length; offset += 512) {
-        this.vad.acceptWaveform(samples.subarray(offset, Math.min(samples.length, offset + 512)))
+      for (let offset = 0; offset < heard.length; offset += 512) {
+        this.vad.acceptWaveform(heard.subarray(offset, Math.min(heard.length, offset + 512)))
       }
     }
     this.#decodeAvailable()
@@ -435,13 +483,14 @@ function buildQwen3Config(files) {
   }
 }
 
-export class Qwen3Speech {
+export class Qwen3Speech extends SegmentedSpeech {
   static pack = QWEN3_SPEECH_PACK
   static engine = 'qwen3'
   static missing = '缺少高精度离线语音包 (Qwen3-ASR)，请在设置中下载'
   static buildConfig = buildQwen3Config
 
   constructor(dir, onText, speed = 'normal', options = {}) {
+    super()
     const { pack, engine, missing, buildConfig } = new.target
     const resolvedDir = dir || resolveVoiceDir({ pack })
     const files = options.files ?? (resolvedDir ? packModelFiles(pack, resolvedDir, { vadPath: options.vadPath }) : undefined)
@@ -503,13 +552,14 @@ export class Qwen3Speech {
     this.vad.clear?.()
     this.vad.reset?.()
     this.ring.reset()
+    this.focus?.reset()
   }
 
   #decodeAvailable() {
     while (!this.vad.isEmpty()) {
       const segment = this.vad.front(false)
       this.vad.pop()
-      const samples = this.ring.padSegment(segment)
+      const samples = takeSegment(this, segment)
       if (!samples?.length) {
         this.onUnrecognized?.()
         continue
@@ -527,8 +577,7 @@ export class Qwen3Speech {
         this.recognizer.decode(stream)
         const result = this.recognizer.getResult(stream)
         const text = this.clean(result?.text)
-        if (text) this.onText(text, true)
-        else this.onUnrecognized?.()
+        report(this, segment, text)
       }
     }
   }
@@ -536,11 +585,12 @@ export class Qwen3Speech {
   push(samples) {
     if (!samples?.length) return
     this.ring.push(samples)
-    if (samples.length <= 4096) {
-      this.vad.acceptWaveform(samples)
+    const heard = this.focus?.hear(samples) ?? samples
+    if (heard.length <= 4096) {
+      this.vad.acceptWaveform(heard)
     } else {
-      for (let offset = 0; offset < samples.length; offset += 512) {
-        this.vad.acceptWaveform(samples.subarray(offset, Math.min(samples.length, offset + 512)))
+      for (let offset = 0; offset < heard.length; offset += 512) {
+        this.vad.acceptWaveform(heard.subarray(offset, Math.min(heard.length, offset + 512)))
       }
     }
     this.#decodeAvailable()
@@ -649,6 +699,18 @@ export class Speech {
   setLanguage(language) {
     if (this.impl) return this.impl.setLanguage?.(language) ?? false
     return false
+  }
+
+  follow(who) {
+    this.impl?.follow(who)
+  }
+
+  get followed() {
+    return this.impl?.followed
+  }
+
+  get hearing() {
+    return this.impl?.hearing
   }
 
   reset() {

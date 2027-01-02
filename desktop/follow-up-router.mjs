@@ -130,6 +130,11 @@ export function createFollowUpRouter({
     return entry.release
   }
 
+  // The room went quiet and nobody finished a sentence, so the task goes on.
+  function thaw(owner) {
+    if (hold && hold.owner === owner && !active) hold.release()
+  }
+
   function cancel(reason = 'cancelled', { pauseIfActive = true } = {}) {
     seq++
     if (active) {
@@ -351,6 +356,7 @@ export function createFollowUpRouter({
 
   return {
     freeze,
+    thaw,
     cancel,
     handleUtterance,
     classifyFollowUp: hostClassifyFollowUp,

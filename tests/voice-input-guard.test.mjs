@@ -149,3 +149,52 @@ for (const [when, action, expected] of [
     assert.deepEqual(events, expected)
   })
 }
+
+// A sound that may be a door or a cough keeps the next action back, nothing more.
+test('a mere sound lets the input being sent finish, and the next action waits for it to pass', async (t) => {
+  const events = []
+  let release
+  const session = new Session({
+    focusToken: () => 1,
+    plan(task) {
+      task.observe({ hash: String(task.rounds) })
+      return [[click], [send], [{ name: 'done', text: 'OK' }]][task.history.length]
+    },
+    async perform(a, _config, signal, check) {
+      release ??= session.holdVoiceInput('mic', { sound: true })
+      await flush()
+      signal.throwIfAborted()
+      check()
+      events.push(a.name)
+    },
+  }, () => {})
+  t.after(() => session.stop())
+  Object.assign(session.config, { desktop: true, mode: 'vision', quick: false, askPolicy: 'full', countdown: false })
+  const run = session.submit('Work on this draft')
+  for (let i = 0; i < 20; i++) await flush()
+  assert.deepEqual(events, ['click'])
+  assert.notEqual(session.state.phase, 'paused')
+  release()
+  await run
+  assert.deepEqual(events, ['click', 'key'])
+  assert.equal(session.state.phase, 'done')
+})
+
+test('once the sound is speech, the input being sent stops as before', async (t) => {
+  const events = []
+  let release
+  const { session, run, approve } = await review(t, click, async (a, _config, signal, check) => {
+    release = session.holdVoiceInput('mic', { sound: true })
+    release.confirm()
+    await flush()
+    signal.throwIfAborted()
+    check()
+    events.push(a.name)
+  })
+  approve()
+  for (let i = 0; i < 5; i++) await flush()
+  release()
+  await run
+  assert.deepEqual(events, [])
+  assert.equal(session.state.phase, 'paused')
+})

@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { planLocal, shortcut } from '../src/local.mjs'
 import { browserAddress, parseAppCommand, quickPlan } from '../src/fast.mjs'
+import { asideJapanese } from '../src/japanese.mjs'
 import { classifyFollowUpLocally } from '../src/follow-up.mjs'
 import { parseWorkflowTrigger } from '../src/workflows.mjs'
 import { amendSpeech, awaitingReplacement, isCancelUtterance, localControl, recordingIntent, unfinished } from '../desktop/voice-intent.mjs'
@@ -139,5 +140,12 @@ test('画面で案内している命令は、書いてあるとおりに言え�
   ]) {
     assert.ok(copy.includes(text), '画面に案内がない: ' + text)
     assert.equal(first(text).name, name, text)
+  }
+})
+
+test('相づちだけの言葉は聞き流し、依頼や答えの続きは聞き流さない', () => {
+  for (const text of ['はい', 'はい。', 'うん', 'うんうん、', 'ええ。', '了解です', 'なるほど。']) assert.match(text, asideJapanese)
+  for (const text of ['いいえ', '次へ', '待って', '止めて', 'はい、メモ帳を開いて', 'うん、やめて', '続けて']) {
+    assert.doesNotMatch(text, asideJapanese)
   }
 })

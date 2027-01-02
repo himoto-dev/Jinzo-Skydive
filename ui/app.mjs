@@ -1504,6 +1504,7 @@ async function listen() {
       rate &&
       (await openMic(rate, {
         deviceId: micDeviceId(),
+        autoGain: speechPack === 'zh-en',
         onFallback: micFellBack,
         readinessTimeoutMs: 4000,
         autoReconnect: { maxAttempts: 3, retryDelayMs: 300, fallbackToDefault: true },

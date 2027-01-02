@@ -1203,22 +1203,35 @@ export class Session {
     return true
   }
 
-  holdVoiceInput(owner) {
+  // A mere sound keeps the next action back. Only speech, which the caller confirms on
+  // the returned function, also cuts off the one that is being sent.
+  holdVoiceInput(owner, { sound = false } = {}) {
     if (!this.controller || !this.task) return
-    if (this.task.recovering) return this.takeOver('语音已中断输入恢复，请检查后继续')
-    this.task.voiceEpoch = (this.task.voiceEpoch ?? 0) + 1
-    const release = new AbortController()
+    const { task } = this
+    const interrupt = () => {
+      if (task.recovering) return this.takeOver('语音已中断输入恢复，请检查后继续')
+      task.voiceEpoch = (task.voiceEpoch ?? 0) + 1
+      const { dispatch } = task
+      if (dispatch && (!owner || dispatch.owner !== owner)) {
+        dispatch.controller.abort(Error('指令未确认，已暂停操作'))
+      }
+    }
+    if (!sound && task.recovering) return interrupt()
+    const wait = new AbortController()
     const previous = this.voiceHold
-    const hold = (this.voiceHold = { task: this.task, owner, signal: release.signal, wake: () => release.abort() })
+    const hold = (this.voiceHold = { task, owner, sound, signal: wait.signal, wake: () => wait.abort() })
     previous?.wake()
-    const dispatch = this.task.dispatch
-    if (dispatch && (!owner || dispatch.owner !== owner)) {
-      dispatch.controller.abort(Error('指令未确认，已暂停操作'))
-    }
-    return () => {
+    if (!sound) interrupt()
+    const release = () => {
       if (this.voiceHold === hold) this.voiceHold = null
-      release.abort()
+      wait.abort()
     }
+    release.confirm = () => {
+      if (this.voiceHold !== hold || !hold.sound) return
+      hold.sound = false
+      interrupt()
+    }
+    return release
   }
 
   // The person is writing in Skydive's own box. An action would move the keyboard to another
@@ -2891,6 +2904,7 @@ export class Session {
         taskId: String((task.recoveryTaskId ??= ++this.seq)),
         approvalId: inputReview.approvalId,
       }
+      if (this.voiceHold?.sound) await this.waitForVoiceInput(task, signal)
       const captureEpoch = task.voiceEpoch
       const capture = this.host.captureInputRecovery({
         action: a,
@@ -2911,6 +2925,7 @@ export class Session {
         signal,
       )
       signal.throwIfAborted()
+      if (this.voiceHold?.sound) await this.waitForVoiceInput(task, signal)
       if (captureEpoch !== task.voiceEpoch || this.voiceHold?.task === task)
         return this.takeOver('指令已变化，请检查后继续')
       assertFocus()
@@ -3071,7 +3086,7 @@ export class Session {
           cfg,
           dispatch ? AbortSignal.any([signal, dispatch.controller.signal]) : signal,
           (position, desktopFocus) => {
-            if (guardVoice && (dispatchEpoch !== task.voiceEpoch || this.voiceHold?.task === task))
+            if (guardVoice && (dispatchEpoch !== task.voiceEpoch || (this.voiceHold?.task === task && !this.voiceHold.sound)))
               throw Error('指令未确认，已暂停操作')
             if (axClick) verifyAx.assertBinding()
             if (verifyAx?.verifyDrag && !task.axContext?.active) throw Error('无障碍目标绑定已失效')

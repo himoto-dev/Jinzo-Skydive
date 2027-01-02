@@ -11,7 +11,8 @@ const DEFAULT_DUPLICATE_WINDOW_MS = 1500
 
 const BRACKETED_NOISE_RE = /^(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）|【[^】]*】|<\|[^|]*\|>)$/u
 const PUNCT_ONLY_RE = /^[\p{P}\p{S}\s-]+$/u
-const FILLER_NOISE_RE = /^(?:嗯+|呃+|啊+|哦+|额+|诶+|唉+|uh+|um+|er+|ah+|hm+|mm+)$/iu
+const FILLER_NOISE_RE =
+  /^(?:嗯+|呃+|啊+|哦+|额+|诶+|唉+|uh+|um+|er+|ah+|hm+|mm+|あっ|[あえおん][ーぁぇぉ〜～]*|ああー?|うー+ん?|ふー+ん?|んん|へえー?|えー?っと|えーと|あのー+)$/iu
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
@@ -763,8 +764,15 @@ export class VoiceOnset {
   quiet = 0
   active = false
 
+  // Loud enough to be speech. Once someone is followed, loud enough to be that person.
+  loud = 0.015
+
   constructor(timing) {
     this.timing = timing
+  }
+
+  follow(level) {
+    this.loud = Math.min(0.1, Math.max(0.003, 10 ** ((level - 6) / 20)))
   }
 
   push(samples) {
@@ -779,7 +787,7 @@ export class VoiceOnset {
         this.firstPacket = undefined
       }
     }
-    if (energy < samples.length * 0.015 ** 2) {
+    if (energy < samples.length * this.loud ** 2) {
       this.voiced = 0
       this.quiet += samples.length
       if (this.quiet >= 16000 * 0.2) this.active = false

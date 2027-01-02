@@ -387,6 +387,7 @@ export const ptBR = {
   "Could not confirm the target window. Input cancelled.": "Não foi possível confirmar a janela alvo. Entrada cancelada.",
   "The request is incomplete. Please say the full command.": "O pedido está incompleto. Diga o comando completo.",
   "Say that again, or type the full command.": "Repita ou digite o comando completo.",
+  "That voice sounded far away, so it was ignored. Say it again closer to the microphone.": "Essa voz pareceu distante e foi ignorada. Repita mais perto do microfone.",
   "Clicked once. The result is unverified, so further actions were blocked.": "Clicado uma vez. O resultado não foi verificado, então as próximas ações foram bloqueadas.",
   "Focus the target window first.": "Primeiro coloque o foco na janela alvo.",
   "The control bar overlaps the target. Drag it away and retry.": "A barra de controle cobre o alvo. Arraste-a para outro lugar e tente de novo.",

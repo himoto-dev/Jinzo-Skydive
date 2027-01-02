@@ -47,6 +47,16 @@ test('voice retry prompt is translated in English and preserved in Chinese', asy
   assert.equal(en.t('正在聆听…'), 'Listening…')
 })
 
+test('the hint about a distant voice is worded in every language', async () => {
+  const hint = '声音听起来较远，已忽略。请靠近麦克风再说一遍'
+  assert.equal((await loadLanguage('zh-CN')).t(hint), hint)
+  assert.equal((await loadLanguage('ja')).t(hint), '離れた声に聞こえたので、聞き流しました。マイクの近くでもう一度話してください。')
+  const others = []
+  for (const code of ['en', 'es', 'pt-BR']) others.push((await loadLanguage(code)).t(hint))
+  assert.equal(new Set(others).size, 3)
+  for (const text of others) assert.doesNotMatch(text, /\p{Script=Han}/u)
+})
+
 test('incomplete and unknown single-brain speech turns emit retry hint after final reset', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const events = []

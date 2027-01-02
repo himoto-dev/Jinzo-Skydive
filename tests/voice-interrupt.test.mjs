@@ -790,3 +790,147 @@ test('a PTT revision with a field constraint replaces the pending approval witho
   assert.deepEqual(session.task.revisions, ['选择进行中，日期范围别动'])
   assert.deepEqual(inputs, [])
 })
+
+// Hands-free: a room is full of sounds that are not for Skydive.
+async function working(t, options = {}) {
+  const commands = []
+  let planned = 0
+  const session = new Session({
+    focusToken: () => 1,
+    async plan(task, signal) {
+      planned++
+      await new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason), { once: true }))
+    },
+    perform() {},
+  }, () => {})
+  t.after(() => session.stop())
+  Object.assign(session.config, { desktop: true, mode: 'vision', quick: false, askPolicy: 'full' })
+  void session.submit('Collect the reports')
+  await flush()
+  const turns = new SpeechTurns({
+    preview: { cancel() {} }, timing() {}, transcript() {},
+    holdInput: (owner) => session.holdVoiceInput(owner, { sound: true }),
+    takeover: () => session.takeOver(),
+    deciding: () => session.state.phase === 'review',
+    submit(text, route) {
+      if (route === 'pause') return session.takeOver()
+      if (route === 'stop') return session.stop()
+      commands.push(text)
+    },
+    ...options,
+  })
+  const { task, controller } = session
+  const active = (after = false) => session.task === task && (after ? session.state.phase === 'paused' : session.controller === controller)
+  const onset = (onsetId) => turns.onset(active, { streaming: false, onsetId })
+  const heard = (text, onsetId) => turns.local(text, true, { offline: true, onsetId, mode: 'vision' })
+  const goesOn = () => session.controller === controller && !session.voiceHold && session.state.phase !== 'paused'
+  return { session, turns, onset, heard, commands, goesOn }
+}
+
+test('a door or a cough holds the task for a moment and lets it go on', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { session, turns, onset, goesOn } = await working(t)
+  onset(1)
+  assert.ok(session.voiceHold)
+  turns.quiet(1)
+  assert.ok(goesOn())
+  t.mock.timers.tick(60000)
+  assert.ok(goesOn())
+})
+
+test('speech without words does not stop a running task, but still stops one that waits for a decision', async t => {
+  const { onset, heard, goesOn } = await working(t)
+  onset(1)
+  heard('', 1)
+  assert.ok(goesOn())
+  const waiting = await fixture(t)
+  waiting.turns.deciding = () => waiting.session.state.phase === 'review'
+  waiting.onset()
+  waiting.approve()
+  waiting.turns.local('', true, { offline: true, onsetId: 1 })
+  await waiting.run
+  assert.equal(waiting.session.state.phase, 'paused')
+  assert.deepEqual(waiting.inputs, [])
+})
+
+test('a murmur too faint to hold the task does not pause it', async t => {
+  const { session, turns, heard, goesOn } = await working(t)
+  heard('', 1)
+  assert.ok(goesOn())
+  turns.deciding = () => true
+  heard('', 1)
+  assert.equal(session.state.phase, 'paused')
+})
+
+test('words that arrive before the recognizer reported speech interrupt the input all the same', async t => {
+  const { session, turns, onset, heard } = await working(t)
+  const controller = new AbortController()
+  session.task.dispatch = { controller }
+  onset(1)
+  onset(2)
+  heard('下にスクロール', 1)
+  assert.equal(controller.signal.aborted, true)
+  turns.quiet(2)
+})
+
+test('a quiet sound cannot settle what is still being said', async t => {
+  const { session, turns, onset, heard, commands } = await working(t)
+  onset(1)
+  onset(2)
+  turns.quiet(1)
+  assert.ok(session.voiceHold)
+  heard('stop', 2)
+  assert.equal(session.state.phase, 'idle')
+  assert.deepEqual(commands, [])
+})
+
+test('a noise right after a command does not swallow the command', async t => {
+  for (const [spoken, expected, phase] of [
+    ['メモ帳を開いて', ['メモ帳を開いて'], 'paused'],
+    ['止めて', [], 'idle'],
+  ]) {
+    const { session, turns, onset, heard, commands } = await working(t)
+    onset(1)
+    onset(2)
+    heard(spoken, 1)
+    assert.deepEqual(commands, [])
+    turns.quiet(2)
+    assert.deepEqual(commands, expected, spoken)
+    assert.equal(session.state.phase, phase, spoken)
+    assert.equal(session.voiceHold ?? null, null)
+  }
+})
+
+test('a veto split by a noise still counts', async t => {
+  const { session, turns, onset, heard, commands } = await working(t)
+  onset(1)
+  onset(2)
+  onset(3)
+  heard('Why did you', 1)
+  heard('stop', 2)
+  turns.quiet(3)
+  assert.equal(session.state.phase, 'paused')
+  assert.deepEqual(commands, [])
+})
+
+test('agreeing aloud while Skydive works is not a new request', async t => {
+  const { onset, heard, commands, goesOn } = await working(t, { aside: (text) => text === 'はい。' })
+  onset(1)
+  heard('はい。', 1)
+  assert.ok(goesOn())
+  onset(2)
+  heard('下にスクロールして', 2)
+  assert.deepEqual(commands, ['下にスクロールして'])
+})
+
+test('only speech interrupts the input being sent', async t => {
+  const { session, turns, onset } = await working(t)
+  const controller = new AbortController()
+  session.task.dispatch = { controller }
+  onset(1)
+  assert.equal(controller.signal.aborted, false)
+  turns.confirm(2)
+  assert.equal(controller.signal.aborted, false)
+  turns.confirm(1)
+  assert.equal(controller.signal.aborted, true)
+})
