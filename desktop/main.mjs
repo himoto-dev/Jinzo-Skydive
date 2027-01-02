@@ -1104,7 +1104,7 @@ const host = {
     followUpRouter?.cancel?.(reason || 'cancelled', { pauseIfActive: false })
     grid.clear()
     arranging?.abort()
-    if (reason === 'timeout' && session.task?.awaitingRevision && (mic || ptt.isActive())) stopMic('revision-timeout')
+    if (reason === 'timeout' && session.task?.awaitingRevision) supersedeSpeech()
     workflowRunner?.cancelPendingParams()
     control?.release()
     mark({ name: 'clearPreview' })
@@ -1536,10 +1536,18 @@ function stopMic(reason = 'mic-stop', { mute = false } = {}) {
   trayController?.refreshMenu()
 }
 
+// Drop what is being said, but keep the microphone open: typing a command, pausing
+// and resuming must not end hands-free listening.
 function supersedeSpeech() {
-  resetBargeInOnset()
-  if (mic || ptt.isActive()) return stopMic('superseded')
+  if (ptt.isActive()) return stopMic('superseded')
+  if (mic) {
+    if (session.voiceHold && session.controller) session.takeOver()
+    stableFinal.reset('superseded')
+    speech.flush()
+  }
   turns.reset()
+  // The rest of a sentence that is still being spoken is not a command either.
+  turns.discardSegment = Boolean(mic && bargeInOnset?.active)
 }
 
 function dispose({ keepSpeech = false } = {}) {
@@ -2767,7 +2775,10 @@ function displayControls() {
       }
     },
     async configure(data) {
+      // Rebuilding the desktop control for another mode closes the microphone.
+      const listening = mic && !ptt.isActive()
       await configure(data)
+      if (listening && session.config.desktop) send('listen')
     },
   }
 }
